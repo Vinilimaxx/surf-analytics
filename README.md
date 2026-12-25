@@ -236,6 +236,8 @@ surf-analytics/
 │
 ├── src/
 │   ├── picos.py
+│   ├── pipeline.py
+│   ├── qualidade.py
 │   ├── ingestao/
 │   │   ├── cliente_stormglass.py
 │   │   └── coletar_previsao.py
@@ -253,6 +255,7 @@ surf-analytics/
 ├── tests/
 │   ├── test_indicador_surf.py
 │   ├── test_picos.py
+│   ├── test_pipeline.py
 │   ├── test_regras_surf.py
 │   └── testar_conexao_stormglass.py
 │
@@ -301,6 +304,20 @@ MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python --version
 ---
 
 ## 🚀 Execução do pipeline
+
+### Rodada diária
+
+O pipeline foi feito para rodar uma vez por dia. Cada rodada busca novamente os próximos 7 dias, porque a previsão de uma mesma data muda conforme ela se aproxima. A recomendação usa sempre a rodada mais recente, e as anteriores são preservadas.
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m src.pipeline
+```
+
+O comando executa coleta, SOT, SPEC, verificação de qualidade e recomendação. Se uma etapa falhar, as seguintes não rodam e a recomendação anterior é mantida. O registro fica em `data/logs/`.
+
+Para reprocessar a última coleta sem gastar chamadas da API, acrescente `--sem-coleta`.
+
+### Etapas individuais
 
 Os processos são executados individualmente pelo Docker Compose.
 
@@ -369,7 +386,14 @@ Os resultados são exportados em arquivos TXT para facilitar a análise.
 
 São validadas as coletas mais recentes de cada pico.
 
-**Limitação atual:** a validação informa os problemas, mas ainda não interrompe o pipeline.
+### Verificação que interrompe o pipeline
+
+A rodada diária é interrompida se a última previsão tiver:
+
+- um pico ausente ou misturado com outro;
+- horários repetidos, faltando ou menos de 168 horas;
+- valores nulos ou fora da faixa nos campos usados pela nota;
+- mais de 24 horas desde a coleta.
 
 ### Testes
 
@@ -411,10 +435,9 @@ Esse documento descreve os campos, seus significados, tipos e respectivas unidad
 ## 🗺️ Próximos passos
 
 1. Construir o dashboard com a evolução da semana.
-2. Fazer a validação interromper o pipeline quando encontrar dados inválidos.
-3. Agendar a coleta diária, com logs e aviso de falha.
-4. Ampliar os testes automatizados.
-5. Validar a altura e a nota com mar maior e observação na praia.
+2. Agendar a rodada diária, com aviso de falha.
+3. Ampliar os testes automatizados.
+4. Validar a altura e a nota com mar maior e observação na praia.
 
 ---
 

@@ -2,6 +2,8 @@ import os
 
 import requests
 from dotenv import load_dotenv
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 
 
 load_dotenv()
@@ -22,6 +24,19 @@ class StormglassClient:
             "Authorization": self.api_key
         }
 
+        # Repete a chamada até 2 vezes em falhas temporárias do servidor.
+        self.session = requests.Session()
+        self.session.mount(
+            "https://",
+            HTTPAdapter(
+                max_retries=Retry(
+                    total=2,
+                    backoff_factor=2,
+                    status_forcelist=(500, 502, 503, 504),
+                )
+            ),
+        )
+
     def get_forecast(
         self,
         latitude,
@@ -30,7 +45,7 @@ class StormglassClient:
         start,
         end,
     ):
-        response = requests.get(
+        response = self.session.get(
             self.BASE_URL,
             headers=self.headers,
             params={
