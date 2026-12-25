@@ -1,0 +1,45 @@
+import duckdb
+from pathlib import Path
+from datetime import datetime, timezone
+
+
+ARQUIVO_SQL = Path("/app/sql/validation/validate_spec.sql")
+ARQUIVO_TXT = Path("/app/sql/validation/validation_spec_result.txt")
+
+con = duckdb.connect()
+
+conteudo = ARQUIVO_SQL.read_text(encoding="utf-8")
+
+consultas = [
+    consulta.strip()
+    for consulta in conteudo.split(";")
+    if consulta.strip()
+]
+
+with ARQUIVO_TXT.open("w", encoding="utf-8") as file:
+
+    file.write("SURF ANALYTICS - VALIDACAO DA SPEC\n")
+    file.write(f"Execucao UTC: {datetime.now(timezone.utc)}\n")
+    file.write("=" * 70 + "\n")
+
+    for i, consulta in enumerate(consultas, start=1):
+
+        resultado = con.execute(consulta)
+
+        file.write(f"\nVALIDACAO {i}\n")
+        file.write("-" * 70 + "\n")
+
+        colunas = [coluna[0] for coluna in resultado.description]
+        linhas = resultado.fetchall()
+
+        file.write(" | ".join(colunas) + "\n")
+
+        for linha in linhas:
+            file.write(" | ".join(str(valor) for valor in linha) + "\n")
+
+        file.write("\n")
+
+con.close()
+
+print("Validacao da SPEC concluida!")
+print(f"Relatorio: {ARQUIVO_TXT}")

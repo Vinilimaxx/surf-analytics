@@ -1,0 +1,13 @@
+services:
+  ingestion:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: surf-analytics
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+      - ./sql:/app/sql
+    env_file:
+      - .env
+    command: python --version

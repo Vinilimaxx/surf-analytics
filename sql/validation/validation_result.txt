@@ -1,0 +1,21 @@
+SURF ANALYTICS - VALIDACAO DA SOT
+Execucao UTC: 2026-10-30 20:36:24.108155+00:00
+============================================================
+
+VALIDACAO 1
+------------------------------------------------------------
+parametro | fonte | registros
+gust | noaa | 169
+precipitation | noaa | 169
+sea_level | meto | 169
+swell_direction | noaa | 169
+swell_height | noaa | 169
+swell_period | noaa | 169
+water_temperature | meto | 114
+water_temperature | noaa | 55
+wave_direction | noaa | 169
+wave_height | noaa | 169
+wave_period | noaa | 169
+wind_direction | noaa | 169
+wind_speed | noaa | 169
+

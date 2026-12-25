@@ -1,0 +1,42 @@
+SURF ANALYTICS - VALIDACAO DA SPEC
+Execucao UTC: 2026-12-25 17:50:10.877710+00:00
+======================================================================
+
+VALIDACAO 1
+----------------------------------------------------------------------
+total_registros | horarios_distintos | primeira_previsao | ultima_previsao
+169 | 169 | 2026-12-25 17:00:00+00 | 2027-01-01 17:00:00+00
+
+
+VALIDACAO 2
+----------------------------------------------------------------------
+data_hora_previsao_nulos | data_hora_execucao_nulos | altura_onda_nulos | direcao_onda_nulos | periodo_onda_nulos | altura_ondulacao_nulos | direcao_ondulacao_nulos | periodo_ondulacao_nulos | velocidade_vento_nulos | direcao_vento_nulos | rajada_vento_nulos | nivel_do_mar_nulos | temperatura_agua_nulos | precipitacao_nulos | altura_onda_surf_nulos | fontes_nulos
+0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0
+
+
+VALIDACAO 3
+----------------------------------------------------------------------
+fontes | registros
+noaa, meto | 169
+
+
+VALIDACAO 4
+----------------------------------------------------------------------
+column_name | column_type | null | key | default | extra
+data_hora_previsao | TIMESTAMP WITH TIME ZONE | YES | None | None | None
+data_hora_execucao | TIMESTAMP WITH TIME ZONE | YES | None | None | None
+altura_onda | DOUBLE | YES | None | None | None
+direcao_onda | DOUBLE | YES | None | None | None
+periodo_onda | DOUBLE | YES | None | None | None
+altura_ondulacao | DOUBLE | YES | None | None | None
+direcao_ondulacao | DOUBLE | YES | None | None | None
+periodo_ondulacao | DOUBLE | YES | None | None | None
+velocidade_vento | DOUBLE | YES | None | None | None
+direcao_vento | DOUBLE | YES | None | None | None
+rajada_vento | DOUBLE | YES | None | None | None
+nivel_do_mar | DOUBLE | YES | None | None | None
+temperatura_agua | DOUBLE | YES | None | None | None
+precipitacao | DOUBLE | YES | None | None | None
+altura_onda_surf | DOUBLE | YES | None | None | None
+fontes | VARCHAR | YES | None | None | None
+
