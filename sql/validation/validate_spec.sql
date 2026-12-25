@@ -34,6 +34,9 @@ SELECT
     COUNT(*) FILTER (WHERE temperatura_agua IS NULL) AS temperatura_agua_nulos,
     COUNT(*) FILTER (WHERE precipitacao IS NULL) AS precipitacao_nulos,
     COUNT(*) FILTER (WHERE altura_onda_surf IS NULL) AS altura_onda_surf_nulos,
+    COUNT(*) FILTER (WHERE tipo_vento IS NULL) AS tipo_vento_nulos,
+    COUNT(*) FILTER (WHERE intensidade_vento IS NULL) AS intensidade_vento_nulos,
+    COUNT(*) FILTER (WHERE indicador_surf IS NULL) AS indicador_surf_nulos,
     COUNT(*) FILTER (WHERE fontes IS NULL) AS fontes_nulos
 FROM read_parquet({arquivos});
 

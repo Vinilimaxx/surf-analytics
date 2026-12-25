@@ -14,7 +14,7 @@ flowchart LR
 
 **Resultado até aqui:** em Maracaípe, a estimativa ficou, em média, a 0,04 m da previsão do Surfguru, em 24 horários de 26 a 28/12/2026. Sem a regra, a diferença era de 0,39 m. O teste cobriu apenas mar pequeno; veja as [limitações](#considerações-sobre-as-regras).
 
-**Situação:** em desenvolvimento. O pipeline atende três picos e roda por comandos manuais. Processamento do histórico, agendamento e dashboard são as próximas etapas.
+**Situação:** em desenvolvimento. O pipeline atende três picos e roda por comandos manuais. A cada coleta, indica o melhor dia e a melhor praia da semana. Agendamento e dashboard são as próximas etapas.
 
 ---
 
@@ -134,14 +134,14 @@ A rastreabilidade individual por parâmetro permanece na SOT.
 
 A SPEC será responsável por transformar informações meteorológicas em indicadores compreensíveis para os surfistas.
 
-Os seguintes campos estão planejados:
+Os campos calculados pelo projeto são:
 
 | Campo | Descrição | Status |
 |---|---|---|
 | `altura_onda_surf` | Estimativa da altura da onda de surf no pico. | Implementado (experimental) |
-| `indicador_surf` | Indicador geral de qualidade das condições de surf, de 0 a 10. | Planejado |
-| `tipo_vento` | Classificação do vento: terral, maral ou lateral. | Planejado |
-| `intensidade_vento` | Classificação da intensidade: fraco, médio ou forte. | Planejado |
+| `indicador_surf` | Indicador geral de qualidade das condições de surf, de 0 a 10. | Implementado (experimental) |
+| `tipo_vento` | Classificação do vento: terral, maral ou lateral. | Implementado |
+| `intensidade_vento` | Classificação da intensidade: fraco, médio ou forte. | Implementado |
 
 ### Considerações sobre as regras
 
@@ -163,27 +163,32 @@ A fórmula foi comparada com a previsão do Surfguru para 26 a 28/12/2026, em 24
 
 **Limitações:** a regra é experimental. O teste cobriu apenas mar pequeno (0,5 a 0,8 m, período de 6 a 7 s) e comparou duas previsões, não a altura observada na praia. A fórmula não considera fundo, maré nem orientação da praia, e superestima a altura em Cupe.
 
-**Indicador de surf**
-
-Será um indicador numérico de 0 a 10, considerando fatores como:
-- Altura da onda.
-- Período e direção da ondulação.
-- Direção e intensidade do vento.
-
-A fórmula e os pesos ainda serão definidos.
-
 **Classificação do vento**
 
-A classificação será feita utilizando termos populares entre os surfistas brasileiros:
-
-| Campo | Valores |
+| Campo | Regra |
 |---|---|
-| `tipo_vento` | `terral`, `maral`, `lateral` |
-| `intensidade_vento` | `fraco`, `medio`, `forte` |
+| `tipo_vento` | `maral` até 60° da direção do mar, `lateral` entre 60° e 120°, `terral` a partir de 120° |
+| `intensidade_vento` | `fraco` abaixo de 3,4 m/s, `medio` até 8,0 m/s, `forte` a partir daí (escala Beaufort) |
 
-A classificação deverá considerar a orientação geográfica de cada praia.
+A direção do mar em cada praia foi medida na linha de costa do OpenStreetMap: Maracaípe 93°, Itapuama 74° e Cupe 117°.
 
-As demais regras de negócio serão implementadas somente após estudo e validação.
+**Indicador de surf**
+
+`indicador_surf` é uma nota de 0 a 10 para surfistas de nível intermediário a avançado:
+
+| Fator | Peso | Regra |
+|---|---|---|
+| Altura | 50% | Nota máxima de 1,0 a 2,5 m; zero até 0,3 m e a partir de 4,0 m |
+| Período | 25% | Cresce de 5 s até 12 s |
+| Vento | 25% | Quanto mais fraco, melhor; zera em 8 m/s (maral), 11 m/s (lateral) ou 14 m/s (terral) |
+
+Os pesos e limites são escolhas do projeto, ainda sem validação com surfistas. Para comparar as praias, a nota aplica à altura um fator por pico (Maracaípe 0,98, Itapuama 0,94 e Cupe 0,86), obtido na comparação com o Surfguru. O campo `altura_onda_surf` não é alterado.
+
+**Recomendação da semana**
+
+Para cada praia e dia, o pipeline encontra as 3 horas seguidas de maior nota, entre 5h e 17h. Depois indica o melhor dia e a melhor praia. Diferenças menores que 0,5 ponto são tratadas como empate técnico.
+
+**Limitações:** a nota não considera maré, correntes, direção da ondulação, bancos de areia nem segurança do local.
 
 ---
 
@@ -242,9 +247,11 @@ surf-analytics/
 │   │   └── validar_spec.py
 │   │
 │   └── spec/
+│       ├── recomendar_semana.py
 │       └── regras_surf.py
 │
 ├── tests/
+│   ├── test_indicador_surf.py
 │   ├── test_picos.py
 │   ├── test_regras_surf.py
 │   └── testar_conexao_stormglass.py
@@ -321,6 +328,14 @@ Renomeia os campos para português, calcula a altura da onda de surf e consolida
 MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m src.transformacao.transformacao_spec
 ```
 
+### 4. Recomendação da semana
+
+Compara os próximos 7 dias nas três praias e grava o resultado em `data/spec/recomendacao_semana/`.
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m src.spec.recomendar_semana
+```
+
 **Observação:** os comandos utilizam `MSYS_NO_PATHCONV=1` para evitar problemas de conversão de caminhos no Git Bash do Windows.
 
 ---
@@ -359,7 +374,7 @@ São validadas as coletas mais recentes de cada pico.
 ### Testes
 
 ```bash
-MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m unittest -v tests.test_picos tests.test_regras_surf
+MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m unittest discover -v -s tests -t . -p "test_*.py"
 ```
 
 ---
@@ -388,22 +403,18 @@ Esse documento descreve os campos, seus significados, tipos e respectivas unidad
 | Validação da SPEC | Concluída |
 | Dicionário de dados | Documentado |
 | Altura da onda de surf | Implementada (experimental) |
-| Demais regras de negócio | Pendente |
-| Construção dos indicadores | Pendente |
+| Vento, nota de 0 a 10 e recomendação da semana | Implementados (experimental) |
 | Desenvolvimento dos dashboards | Pendente |
 
 ---
 
 ## 🗺️ Próximos passos
 
-1. Processar o histórico de coletas sem duplicar dados.
+1. Construir o dashboard com a evolução da semana.
 2. Fazer a validação interromper o pipeline quando encontrar dados inválidos.
-3. Ampliar os testes automatizados.
-4. Agendar a coleta diária, com logs e aviso de falha.
-5. Classificar a direção e a intensidade do vento.
-6. Criar o indicador de qualidade do surf, de 0 a 10.
-7. Construir o dashboard com os melhores horários por praia.
-8. Validar a altura da onda de surf com mar maior e observação na praia.
+3. Agendar a coleta diária, com logs e aviso de falha.
+4. Ampliar os testes automatizados.
+5. Validar a altura e a nota com mar maior e observação na praia.
 
 ---
 

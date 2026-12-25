@@ -1,5 +1,5 @@
 SURF ANALYTICS - VALIDACAO DA SPEC
-Execucao UTC: 2026-12-25 20:15:33.366422+00:00
+Execucao UTC: 2026-12-25 20:23:32.711496+00:00
 ======================================================================
 
 VALIDACAO 1
@@ -12,8 +12,8 @@ maracaipe | 169 | 169 | 2026-12-25 20:00:00+00 | 2027-01-01 20:00:00+00
 
 VALIDACAO 2
 ----------------------------------------------------------------------
-id_pico_nulos | data_hora_previsao_nulos | data_hora_execucao_nulos | altura_onda_nulos | direcao_onda_nulos | periodo_onda_nulos | altura_ondulacao_nulos | direcao_ondulacao_nulos | periodo_ondulacao_nulos | velocidade_vento_nulos | direcao_vento_nulos | rajada_vento_nulos | nivel_do_mar_nulos | temperatura_agua_nulos | precipitacao_nulos | altura_onda_surf_nulos | fontes_nulos
-0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0
+id_pico_nulos | data_hora_previsao_nulos | data_hora_execucao_nulos | altura_onda_nulos | direcao_onda_nulos | periodo_onda_nulos | altura_ondulacao_nulos | direcao_ondulacao_nulos | periodo_ondulacao_nulos | velocidade_vento_nulos | direcao_vento_nulos | rajada_vento_nulos | nivel_do_mar_nulos | temperatura_agua_nulos | precipitacao_nulos | altura_onda_surf_nulos | tipo_vento_nulos | intensidade_vento_nulos | indicador_surf_nulos | fontes_nulos
+0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0
 
 
 VALIDACAO 3
@@ -43,5 +43,8 @@ nivel_do_mar | DOUBLE | YES | None | None | None
 temperatura_agua | DOUBLE | YES | None | None | None
 precipitacao | DOUBLE | YES | None | None | None
 altura_onda_surf | DOUBLE | YES | None | None | None
+tipo_vento | VARCHAR | YES | None | None | None
+intensidade_vento | VARCHAR | YES | None | None | None
+indicador_surf | DOUBLE | YES | None | None | None
 fontes | VARCHAR | YES | None | None | None
 

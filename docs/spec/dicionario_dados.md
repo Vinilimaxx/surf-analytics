@@ -10,7 +10,7 @@
 
 - Os nomes dos campos são escritos em português, usando `snake_case`, sem acentos e sem incluir unidades no nome.
 - As unidades são documentadas neste dicionário, não nos nomes das colunas.
-- Os valores meteorológicos são mantidos conforme selecionados na SOT; apenas `altura_onda_surf` é calculado na SPEC; esta transformação não faz conversão de unidades.
+- Os valores meteorológicos são mantidos conforme selecionados na SOT; `altura_onda_surf`, `tipo_vento`, `intensidade_vento` e `indicador_surf` são calculados na SPEC; esta transformação não faz conversão de unidades.
 - `fontes` contém os identificadores das fontes distintas utilizadas no registro. A ordem segue a ordem em que as colunas de origem são percorridas durante a transformação. A coluna não preserva a relação entre cada fonte e cada parâmetro; para isso, consultar a SOT.
 
 ## 2. Campos da SPEC
@@ -33,6 +33,9 @@
 | `temperatura_agua` | `DOUBLE` | graus Celsius (°C) | Temperatura da água, conforme o parâmetro `waterTemperature`. |
 | `precipitacao` | `DOUBLE` | milímetros por hora (mm/h) | Taxa média de precipitação, conforme o parâmetro `precipitation` da API. Equivalente a kg/m²/h. |
 | `altura_onda_surf` | `DOUBLE` | metros (m) | Estimativa experimental da altura da onda de surf: `altura_onda × √(2π) / 4` (≈ 0,627). Corresponde à altura média das ondas em uma distribuição de Rayleigh. Não considera fundo, maré nem orientação da praia. |
+| `tipo_vento` | `VARCHAR` | `maral`, `lateral` ou `terral` | Direção do vento em relação ao mar na praia. |
+| `intensidade_vento` | `VARCHAR` | `fraco`, `medio` ou `forte` | Faixas da escala Beaufort: médio a partir de 3,4 m/s e forte a partir de 8,0 m/s. |
+| `indicador_surf` | `DOUBLE` | 0 a 10 | Nota experimental para surfistas intermediários a avançados: altura (50%), período (25%) e vento (25%). |
 | `fontes` | `VARCHAR` | Identificadores textuais separados por vírgula | Lista das fontes distintas utilizadas nos parâmetros daquele registro, sem duplicidade. Exemplo: `noaa, meto`. |
 
 ## 3. Tipos e nulabilidade
@@ -41,19 +44,24 @@ A estrutura validada apresentou:
 
 - `data_hora_previsao` e `data_hora_execucao`: `TIMESTAMP WITH TIME ZONE`;
 - campos meteorológicos: `DOUBLE`;
-- `id_pico` e `fontes`: `VARCHAR`.
+- `id_pico`, `tipo_vento`, `intensidade_vento` e `fontes`: `VARCHAR`.
 
-Embora o Parquet permita valores nulos no schema (`nullable`), a validação executada em 25/12/2026 encontrou zero valores nulos nos 17 campos avaliados.
+Embora o Parquet permita valores nulos no schema (`nullable`), a validação executada em 25/12/2026 encontrou zero valores nulos nos 20 campos avaliados.
 
-## 4. Campos de negócio planejados
+## 4. Recomendação da semana
 
-Os campos abaixo foram discutidos para uma evolução futura. **Eles ainda não existem no Parquet atual e não devem ser tratados como campos disponíveis para consulta.**
+Tabela em `data/spec/recomendacao_semana/`, com um registro por dia e pico. Cada registro resume as 3 horas seguidas de maior nota, entre 5h e 17h, no horário de Pernambuco.
 
-| Campo planejado | Tipo esperado | Definição / valores previstos | Situação |
-|---|---|---|---|
-| `indicador_surf` | Numérico | Indicador geral da qualidade das condições de surf, de 0 a 10. | Fórmula, fatores e pesos ainda não definidos. |
-| `tipo_vento` | Categórico | `terral`, `maral` ou `lateral`. | Classificação depende da orientação geográfica de cada pico. |
-| `intensidade_vento` | Categórico | `fraco`, `medio` ou `forte`. | Limites entre categorias ainda não definidos. |
+| Campo | Descrição |
+|---|---|
+| `data`, `id_pico` | Dia e praia. |
+| `indicador_surf` | Nota média da sessão. |
+| `hora_inicio`, `hora_fim` | Início e fim da sessão. |
+| `altura_onda_surf`, `periodo_onda`, `velocidade_vento` | Médias da sessão, em m, s e m/s. |
+| `tipo_vento` | Tipo de vento mais frequente na sessão. |
+| `melhor_praia_do_dia` | Verdadeiro para a melhor praia do dia e para empates técnicos (diferença menor que 0,5). |
+| `melhor_da_semana` | Verdadeiro para a melhor opção da semana e para empates técnicos. |
+| `data_hora_execucao` | Coleta que originou a recomendação, em UTC. |
 
 ## 5. Observações sobre interpretação
 

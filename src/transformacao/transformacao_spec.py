@@ -4,8 +4,13 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from src.picos import arquivos_mais_recentes
-from src.spec.regras_surf import calcular_altura_onda_surf
+from src.picos import PICOS, arquivos_mais_recentes
+from src.spec.regras_surf import (
+    calcular_altura_onda_surf,
+    calcular_indicador_surf,
+    classificar_intensidade_vento,
+    classificar_tipo_vento,
+)
 
 
 # ============================================================
@@ -90,6 +95,44 @@ def consolidate_sources(table: pa.Table) -> list[str | None]:
 
 
 # ============================================================
+# INDICADORES DE VENTO E DE SURF
+# ============================================================
+
+def adicionar_indicadores(tabela: pa.Table) -> pa.Table:
+    """Inclui tipo_vento, intensidade_vento e indicador_surf."""
+
+    picos = {pico.id_pico: pico for pico in PICOS}
+    tipos, intensidades, notas = [], [], []
+
+    for linha in tabela.to_pylist():
+        pico = picos[linha["id_pico"]]
+        velocidade = linha["velocidade_vento"]
+        tipo = classificar_tipo_vento(
+            linha["direcao_vento"],
+            pico.orientacao_mar,
+        )
+
+        tipos.append(tipo)
+        intensidades.append(classificar_intensidade_vento(velocidade))
+        notas.append(
+            calcular_indicador_surf(
+                linha["altura_onda_surf"],
+                linha["periodo_onda"],
+                velocidade,
+                tipo,
+                pico.fator_altura,
+            )
+        )
+
+    return (
+        tabela
+        .append_column("tipo_vento", pa.array(tipos, pa.string()))
+        .append_column("intensidade_vento", pa.array(intensidades, pa.string()))
+        .append_column("indicador_surf", pa.array(notas, pa.float64()))
+    )
+
+
+# ============================================================
 # TRANSFORMAÇÃO SOT -> SPEC
 # ============================================================
 
@@ -143,6 +186,8 @@ def transformar_arquivo(arquivo_sot: Path) -> Path:
         "altura_onda_surf",
         calcular_altura_onda_surf(tabela_spec["altura_onda"]),
     )
+
+    tabela_spec = adicionar_indicadores(tabela_spec)
 
     # Adiciona uma única coluna consolidada de fontes.
     tabela_spec = tabela_spec.append_column(
