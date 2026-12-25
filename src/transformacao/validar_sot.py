@@ -2,13 +2,24 @@ import duckdb
 from pathlib import Path
 from datetime import datetime, timezone
 
+from src.picos import arquivos_mais_recentes
+
 
 ARQUIVO_SQL = Path("/app/sql/validation/validate_sot.sql")
 ARQUIVO_TXT = Path("/app/sql/validation/validation_result.txt")
 
+DATA_DIR = Path("/app/data/sot/stormglass")
+
+# Valida a coleta mais recente de cada pico.
+arquivos = arquivos_mais_recentes(DATA_DIR, "stormglass_*.parquet")
+lista_arquivos = str([str(arquivo) for arquivo in arquivos.values()])
+
 con = duckdb.connect()
 
-conteudo = ARQUIVO_SQL.read_text(encoding="utf-8")
+conteudo = ARQUIVO_SQL.read_text(encoding="utf-8").replace(
+    "{arquivos}",
+    lista_arquivos,
+)
 
 consultas = [
     consulta.strip()

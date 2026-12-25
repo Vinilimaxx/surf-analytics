@@ -14,7 +14,7 @@ flowchart LR
 
 **Resultado até aqui:** em Maracaípe, a estimativa ficou, em média, a 0,04 m da previsão do Surfguru, em 24 horários de 26 a 28/12/2026. Sem a regra, a diferença era de 0,39 m. O teste cobriu apenas mar pequeno; veja as [limitações](#considerações-sobre-as-regras).
 
-**Situação:** em desenvolvimento. O pipeline roda por comandos manuais e atende um pico. Vários picos, agendamento e dashboard são as próximas etapas.
+**Situação:** em desenvolvimento. O pipeline atende três picos e roda por comandos manuais. Processamento do histórico, agendamento e dashboard são as próximas etapas.
 
 ---
 
@@ -32,15 +32,21 @@ flowchart LR
 
 O projeto começa com a análise de condições de surf no litoral sul de Pernambuco.
 
-**Localização inicial:** praia de Maracaípe, em Ipojuca:
-- Latitude: `-8.52576`
-- Longitude: `-35.00520`
+**Picos atendidos:**
+
+| `id_pico` | Praia | Município | Latitude | Longitude |
+|---|---|---|---|---|
+| `maracaipe` | Maracaípe | Ipojuca | `-8.52576` | `-35.00520` |
+| `itapuama` | Itapuama | Cabo de Santo Agostinho | `-8.29724` | `-34.95085` |
+| `cupe` | Cupe | Ipojuca | `-8.47411` | `-34.99290` |
+
+O cadastro fica em `src/picos.py`. Cada pico usa uma chamada da API por coleta, dentro do limite de 10 por dia.
 
 **Fonte de dados inicial:** Stormglass.
 
 **Horizonte de previsão:** próximos 7 dias, com dados em frequência horária.
 
-A arquitetura será preparada para permitir a inclusão de outros picos e fontes de dados futuramente.
+Os arquivos de cada camada são separados por pico, em `data/<camada>/stormglass/<id_pico>/AAAA/MM/DD/`.
 
 ---
 
@@ -56,7 +62,7 @@ Camada responsável por armazenar os dados brutos recebidos das fontes externas.
 - Preserva o JSON original retornado pela API.
 - Mantém os dados de todas as fontes meteorológicas disponíveis.
 - Não aplica transformações ou regras de negócio.
-- Organiza os arquivos por data de execução da coleta.
+- Organiza os arquivos por pico e por data de execução da coleta.
 
 Formato: JSON.
 
@@ -224,6 +230,7 @@ surf-analytics/
 │       └── validation_spec_result.txt
 │
 ├── src/
+│   ├── picos.py
 │   ├── ingestao/
 │   │   ├── cliente_stormglass.py
 │   │   └── coletar_previsao.py
@@ -238,6 +245,7 @@ surf-analytics/
 │       └── regras_surf.py
 │
 ├── tests/
+│   ├── test_picos.py
 │   ├── test_regras_surf.py
 │   └── testar_conexao_stormglass.py
 │
@@ -344,12 +352,14 @@ MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m src.transformacao
 
 Os resultados são exportados em arquivos TXT para facilitar a análise.
 
-**Limitação atual:** o caminho do Parquet está fixo nos arquivos SQL e precisa ser atualizado a cada coleta. A validação informa os problemas, mas ainda não interrompe o pipeline.
+São validadas as coletas mais recentes de cada pico.
+
+**Limitação atual:** a validação informa os problemas, mas ainda não interrompe o pipeline.
 
 ### Testes
 
 ```bash
-MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m unittest tests.test_regras_surf -v
+MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m unittest -v tests.test_picos tests.test_regras_surf
 ```
 
 ---
@@ -386,15 +396,14 @@ Esse documento descreve os campos, seus significados, tipos e respectivas unidad
 
 ## 🗺️ Próximos passos
 
-1. Cadastrar vários picos (Maracaípe, Itapuama e Cupe) e identificar o pico em todas as camadas.
-2. Processar o histórico de coletas sem duplicar dados.
-3. Fazer a validação interromper o pipeline quando encontrar dados inválidos.
-4. Ampliar os testes automatizados.
-5. Agendar a coleta diária, com logs e aviso de falha.
-6. Classificar a direção e a intensidade do vento.
-7. Criar o indicador de qualidade do surf, de 0 a 10.
-8. Construir o dashboard com os melhores horários por praia.
-9. Validar a altura da onda de surf com mar maior e observação na praia.
+1. Processar o histórico de coletas sem duplicar dados.
+2. Fazer a validação interromper o pipeline quando encontrar dados inválidos.
+3. Ampliar os testes automatizados.
+4. Agendar a coleta diária, com logs e aviso de falha.
+5. Classificar a direção e a intensidade do vento.
+6. Criar o indicador de qualidade do surf, de 0 a 10.
+7. Construir o dashboard com os melhores horários por praia.
+8. Validar a altura da onda de surf com mar maior e observação na praia.
 
 ---
 

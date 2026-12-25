@@ -3,7 +3,7 @@
 **Camada:** SPEC  
 **Origem:** camada SOT, alimentada pela API Stormglass  
 **Formato físico:** Parquet  
-**Granularidade:** um registro por horário de previsão, por execução de coleta e ponto geográfico  
+**Granularidade:** um registro por horário de previsão, por execução de coleta e pico  
 **Fuso horário dos timestamps:** UTC
 
 ## 1. Convenções
@@ -17,6 +17,7 @@
 
 | Campo | Tipo no Parquet | Unidade / formato | Descrição |
 |---|---|---|---|
+| `id_pico` | `VARCHAR` | `maracaipe`, `itapuama` ou `cupe` | Identificador do pico, conforme o cadastro em `src/picos.py`. |
 | `data_hora_previsao` | `TIMESTAMP WITH TIME ZONE` | Data e hora em UTC | Data e hora às quais os valores meteorológicos se referem. |
 | `data_hora_execucao` | `TIMESTAMP WITH TIME ZONE` | Data e hora em UTC | Momento em que a coleta que originou o arquivo foi executada. |
 | `altura_onda` | `DOUBLE` | metros (m) | Altura significativa das ondas combinadas de vento e ondulação (*swell*), conforme o parâmetro `waveHeight` da API. Não representa, por si só, a altura estimada da onda surfável no pico. |
@@ -40,9 +41,9 @@ A estrutura validada apresentou:
 
 - `data_hora_previsao` e `data_hora_execucao`: `TIMESTAMP WITH TIME ZONE`;
 - campos meteorológicos: `DOUBLE`;
-- `fontes`: `VARCHAR`.
+- `id_pico` e `fontes`: `VARCHAR`.
 
-Embora o Parquet permita valores nulos no schema (`nullable`), a validação executada em 25/12/2026 encontrou zero valores nulos nos 16 campos avaliados.
+Embora o Parquet permita valores nulos no schema (`nullable`), a validação executada em 25/12/2026 encontrou zero valores nulos nos 17 campos avaliados.
 
 ## 4. Campos de negócio planejados
 

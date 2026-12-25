@@ -4,6 +4,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from src.picos import arquivos_mais_recentes
 from src.spec.regras_surf import calcular_altura_onda_surf
 
 
@@ -20,6 +21,7 @@ SPEC_DIR = Path("/app/data/spec/stormglass")
 # ============================================================
 
 COLUMN_RENAME = {
+    "id_pico": "id_pico",
     "forecast_time": "data_hora_previsao",
     "execution_time": "data_hora_execucao",
     "wave_height": "altura_onda",
@@ -91,21 +93,8 @@ def consolidate_sources(table: pa.Table) -> list[str | None]:
 # TRANSFORMAÇÃO SOT -> SPEC
 # ============================================================
 
-def main() -> None:
-
-    arquivos = list(
-        SOT_DIR.rglob("stormglass_*.parquet")
-    )
-
-    if not arquivos:
-        raise FileNotFoundError(
-            f"Nenhum arquivo Parquet encontrado em {SOT_DIR}"
-        )
-
-    arquivo_sot = max(
-        arquivos,
-        key=lambda arquivo: arquivo.stem,
-    )
+def transformar_arquivo(arquivo_sot: Path) -> Path:
+    """Gera o arquivo da SPEC correspondente a um arquivo da SOT."""
 
     print(f"Arquivo SOT: {arquivo_sot}")
 
@@ -201,6 +190,16 @@ def main() -> None:
         key=lambda item: str(item[0]),
     ):
         print(f"- {combinacao}: {quantidade} registros")
+
+    return arquivo_spec
+
+
+def main() -> None:
+
+    arquivos = arquivos_mais_recentes(SOT_DIR, "stormglass_*.parquet")
+
+    for arquivo_sot in arquivos.values():
+        transformar_arquivo(arquivo_sot)
 
 
 if __name__ == "__main__":

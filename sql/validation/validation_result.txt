@@ -1,21 +1,47 @@
 SURF ANALYTICS - VALIDACAO DA SOT
-Execucao UTC: 2026-10-30 20:36:24.108155+00:00
+Execucao UTC: 2026-12-25 20:15:31.786877+00:00
 ============================================================
 
 VALIDACAO 1
 ------------------------------------------------------------
-parametro | fonte | registros
-gust | noaa | 169
-precipitation | noaa | 169
-sea_level | meto | 169
-swell_direction | noaa | 169
-swell_height | noaa | 169
-swell_period | noaa | 169
-water_temperature | meto | 114
-water_temperature | noaa | 55
-wave_direction | noaa | 169
-wave_height | noaa | 169
-wave_period | noaa | 169
-wind_direction | noaa | 169
-wind_speed | noaa | 169
+id_pico | parametro | fonte | registros
+cupe | gust | noaa | 169
+cupe | precipitation | noaa | 169
+cupe | sea_level | meto | 169
+cupe | swell_direction | noaa | 169
+cupe | swell_height | noaa | 169
+cupe | swell_period | noaa | 169
+cupe | water_temperature | meto | 117
+cupe | water_temperature | noaa | 52
+cupe | wave_direction | noaa | 169
+cupe | wave_height | noaa | 169
+cupe | wave_period | noaa | 169
+cupe | wind_direction | noaa | 169
+cupe | wind_speed | noaa | 169
+itapuama | gust | noaa | 169
+itapuama | precipitation | noaa | 169
+itapuama | sea_level | meto | 169
+itapuama | swell_direction | noaa | 169
+itapuama | swell_height | noaa | 169
+itapuama | swell_period | noaa | 169
+itapuama | water_temperature | meto | 117
+itapuama | water_temperature | noaa | 52
+itapuama | wave_direction | noaa | 169
+itapuama | wave_height | noaa | 169
+itapuama | wave_period | noaa | 169
+itapuama | wind_direction | noaa | 169
+itapuama | wind_speed | noaa | 169
+maracaipe | gust | noaa | 169
+maracaipe | precipitation | noaa | 169
+maracaipe | sea_level | meto | 169
+maracaipe | swell_direction | noaa | 169
+maracaipe | swell_height | noaa | 169
+maracaipe | swell_period | noaa | 169
+maracaipe | water_temperature | meto | 117
+maracaipe | water_temperature | noaa | 52
+maracaipe | wave_direction | noaa | 169
+maracaipe | wave_height | noaa | 169
+maracaipe | wave_period | noaa | 169
+maracaipe | wind_direction | noaa | 169
+maracaipe | wind_speed | noaa | 169
 

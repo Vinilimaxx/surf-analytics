@@ -6,6 +6,8 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from src.picos import PICOS, arquivos_mais_recentes
+
 
 # ============================================================
 # CONFIGURAÇÕES
@@ -94,16 +96,31 @@ def select_source(hour, parameter):
     return None, None
 
 
+def validar_coordenadas(raw_data, id_pico):
+    """Confere se o JSON foi coletado no ponto cadastrado para o pico."""
+
+    pico = next(pico for pico in PICOS if pico.id_pico == id_pico)
+    meta = raw_data.get("meta", {})
+    coletado = (meta.get("lat"), meta.get("lng"))
+
+    if coletado != (pico.latitude, pico.longitude):
+        raise ValueError(
+            f"Coordenadas {coletado} não correspondem ao pico {id_pico}."
+        )
+
+
 # ============================================================
 # TRANSFORMAÇÃO SOR -> SOT
 # ============================================================
 
-def transform_file(input_file):
+def transform_file(input_file, id_pico):
 
     print(f"Lendo arquivo SOR: {input_file.name}")
 
     with input_file.open("r", encoding="utf-8") as file:
         raw_data = json.load(file)
+
+    validar_coordenadas(raw_data, id_pico)
 
     execution_time = parse_execution_time(input_file)
 
@@ -117,6 +134,7 @@ def transform_file(input_file):
     for hour in hours:
 
         row = {
+            "id_pico": id_pico,
             "forecast_time": parse_forecast_time(hour["time"]),
             "execution_time": execution_time,
         }
@@ -135,6 +153,7 @@ def transform_file(input_file):
     # ========================================================
 
     fields = [
+        pa.field("id_pico", pa.string(), nullable=False),
         pa.field(
             "forecast_time",
             pa.timestamp("us", tz="UTC"),
@@ -170,6 +189,7 @@ def transform_file(input_file):
 
     output_dir = (
         SOT_DIR
+        / id_pico
         / execution_time.strftime("%Y/%m/%d")
     )
 
@@ -203,21 +223,10 @@ def transform_file(input_file):
 
 def main():
 
-    sor_files = list(
-        SOR_DIR.rglob("stormglass_*.json")
-    )
+    latest_files = arquivos_mais_recentes(SOR_DIR, "stormglass_*.json")
 
-    if not sor_files:
-        raise FileNotFoundError(
-            f"Nenhum arquivo JSON encontrado em {SOR_DIR}"
-        )
-
-    latest_file = max(
-        sor_files,
-        key=parse_execution_time,
-    )
-
-    transform_file(latest_file)
+    for id_pico, input_file in latest_files.items():
+        transform_file(input_file, id_pico)
 
 
 if __name__ == "__main__":

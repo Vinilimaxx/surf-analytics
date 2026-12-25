@@ -3,13 +3,14 @@
 -- =====================================================
 
 SELECT
+    id_pico,
     COUNT(*) AS total_registros,
     COUNT(DISTINCT data_hora_previsao) AS horarios_distintos,
     CAST(MIN(data_hora_previsao) AS VARCHAR) AS primeira_previsao,
     CAST(MAX(data_hora_previsao) AS VARCHAR) AS ultima_previsao
-FROM read_parquet(
-    'data/spec/stormglass/2026/12/25/stormglass_20261225T174016Z.parquet'
-);
+FROM read_parquet({arquivos})
+GROUP BY id_pico
+ORDER BY id_pico;
 
 
 -- =====================================================
@@ -17,6 +18,7 @@ FROM read_parquet(
 -- =====================================================
 
 SELECT
+    COUNT(*) FILTER (WHERE id_pico IS NULL) AS id_pico_nulos,
     COUNT(*) FILTER (WHERE data_hora_previsao IS NULL) AS data_hora_previsao_nulos,
     COUNT(*) FILTER (WHERE data_hora_execucao IS NULL) AS data_hora_execucao_nulos,
     COUNT(*) FILTER (WHERE altura_onda IS NULL) AS altura_onda_nulos,
@@ -33,9 +35,7 @@ SELECT
     COUNT(*) FILTER (WHERE precipitacao IS NULL) AS precipitacao_nulos,
     COUNT(*) FILTER (WHERE altura_onda_surf IS NULL) AS altura_onda_surf_nulos,
     COUNT(*) FILTER (WHERE fontes IS NULL) AS fontes_nulos
-FROM read_parquet(
-    'data/spec/stormglass/2026/12/25/stormglass_20261225T174016Z.parquet'
-);
+FROM read_parquet({arquivos});
 
 
 -- =====================================================
@@ -43,13 +43,12 @@ FROM read_parquet(
 -- =====================================================
 
 SELECT
+    id_pico,
     fontes,
     COUNT(*) AS registros
-FROM read_parquet(
-    'data/spec/stormglass/2026/12/25/stormglass_20261225T174016Z.parquet'
-)
-GROUP BY fontes
-ORDER BY registros DESC;
+FROM read_parquet({arquivos})
+GROUP BY id_pico, fontes
+ORDER BY id_pico, registros DESC;
 
 
 -- =====================================================
@@ -58,6 +57,4 @@ ORDER BY registros DESC;
 
 DESCRIBE
 SELECT *
-FROM read_parquet(
-    'data/spec/stormglass/2026/12/25/stormglass_20261225T174016Z.parquet'
-);
+FROM read_parquet({arquivos});

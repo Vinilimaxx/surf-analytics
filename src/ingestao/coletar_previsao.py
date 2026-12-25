@@ -1,12 +1,13 @@
 import json
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from .cliente_stormglass import StormglassClient
+import requests
 
+from src.ingestao.cliente_stormglass import StormglassClient
+from src.picos import PICOS
 
-LATITUDE = -8.52576
-LONGITUDE = -35.00520
 
 FORECAST_DAYS = 7
 
@@ -28,35 +29,30 @@ PARAMS = [
 DATA_DIR = Path("/app/data/sor/stormglass")
 
 
-def main():
-    client = StormglassClient()
+def coletar_pico(client, pico, execution_time):
+    """Coleta a previsão de um pico e salva o JSON original na SOR."""
 
-    execution_time = datetime.now(timezone.utc)
     forecast_end = execution_time + timedelta(days=FORECAST_DAYS)
 
-    start = execution_time.strftime("%Y-%m-%dT%H:%M:%S")
-    end = forecast_end.strftime("%Y-%m-%dT%H:%M:%S")
-
-    print("Iniciando ingestão Stormglass...")
-    print(f"Início UTC: {start}")
-    print(f"Fim UTC: {end}")
-
     forecast = client.get_forecast(
-        latitude=LATITUDE,
-        longitude=LONGITUDE,
+        latitude=pico.latitude,
+        longitude=pico.longitude,
         params=PARAMS,
-        start=start,
-        end=end,
+        start=execution_time.strftime("%Y-%m-%dT%H:%M:%S"),
+        end=forecast_end.strftime("%Y-%m-%dT%H:%M:%S"),
     )
 
-    file_name = (
-        f"stormglass_{execution_time.strftime('%Y%m%dT%H%M%SZ')}.json"
+    output_dir = (
+        DATA_DIR
+        / pico.id_pico
+        / execution_time.strftime("%Y/%m/%d")
     )
-
-    output_dir = DATA_DIR / execution_time.strftime("%Y/%m/%d")
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    output_file = output_dir / file_name
+    output_file = (
+        output_dir
+        / f"stormglass_{execution_time.strftime('%Y%m%dT%H%M%SZ')}.json"
+    )
 
     with output_file.open("w", encoding="utf-8") as file:
         json.dump(
@@ -66,9 +62,34 @@ def main():
             indent=2,
         )
 
-    print("\nIngestão concluída!")
-    print(f"Registros recebidos: {len(forecast.get('hours', []))}")
+    print(f"{pico.nome}: {len(forecast.get('hours', []))} registros")
     print(f"Arquivo salvo: {output_file}")
+
+    return output_file
+
+
+def main():
+    client = StormglassClient()
+
+    # O mesmo horário identifica a coleta de todos os picos.
+    execution_time = datetime.now(timezone.utc)
+
+    print(f"Iniciando ingestão Stormglass: {execution_time:%Y-%m-%d %H:%M:%S} UTC")
+
+    falhas = []
+
+    for pico in PICOS:
+        try:
+            coletar_pico(client, pico, execution_time)
+        except requests.RequestException as erro:
+            # A falha de um pico não impede a coleta dos demais.
+            print(f"{pico.nome}: falha na coleta ({erro})", file=sys.stderr)
+            falhas.append(pico.nome)
+
+    if falhas:
+        sys.exit(f"Ingestão incompleta. Picos com falha: {', '.join(falhas)}")
+
+    print("Ingestão concluída!")
 
 
 if __name__ == "__main__":
