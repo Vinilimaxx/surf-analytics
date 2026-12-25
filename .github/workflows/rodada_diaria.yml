@@ -6,8 +6,9 @@ on:
     - cron: "30 7 * * *"
   workflow_dispatch:
 
+# A escrita é usada apenas para publicar a previsão na branch "dados".
 permissions:
-  contents: read
+  contents: write
 
 # Evita duas rodadas ao mesmo tempo, que gastariam a cota da API.
 concurrency:
@@ -37,7 +38,7 @@ jobs:
       - name: Atualizar a previsão dos próximos 7 dias
         shell: bash
         run: |
-          docker compose build --quiet
+          docker compose build --quiet ingestion
           docker compose run --rm -T ingestion python -m src.pipeline | tee rodada.log
 
       - name: Mostrar o resultado na página da execução
@@ -46,6 +47,23 @@ jobs:
           if [ -f rodada.log ]; then
             { echo '```text'; cat rodada.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Publicar a previsão para o dashboard
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir publicacao
+          cp data/spec/publicacao/*.parquet publicacao/
+          cd publicacao
+          git init --quiet --initial-branch=dados
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit --quiet --message "Previsão da semana"
+          # A branch tem um único commit, substituído a cada rodada.
+          gh auth setup-git
+          git push --quiet --force "https://github.com/$GITHUB_REPOSITORY.git" dados
 
       - name: Guardar os dados por 3 dias
         if: always()

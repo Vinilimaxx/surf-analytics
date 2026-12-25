@@ -8,7 +8,7 @@ from pathlib import Path
 
 from src import qualidade
 from src.ingestao import coletar_previsao
-from src.spec import recomendar_semana
+from src.spec import publicar_previsao, recomendar_semana
 from src.transformacao import transformacao_sot, transformacao_spec
 
 
@@ -20,6 +20,7 @@ ETAPAS = (
     ("SPEC", transformacao_spec.main),
     ("qualidade", qualidade.main),
     ("recomendacao", recomendar_semana.main),
+    ("publicacao", publicar_previsao.main),
 )
 
 
@@ -27,8 +28,8 @@ def executar(etapas):
     """
     Executa as etapas em ordem e para na primeira falha.
 
-    Como a recomendação é a última etapa, uma falha mantém a
-    recomendação anterior intacta.
+    Como a publicação é a última etapa, uma falha mantém a previsão
+    publicada anteriormente.
     """
 
     for nome, etapa in etapas:

@@ -12,3 +12,15 @@ services:
     env_file:
       - .env
     command: python --version
+
+  # Só inicia quando pedido: docker compose up dashboard
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dashboard
+    profiles: [dashboard]
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ./dashboards:/app/dashboards:ro
+      - ./data/spec/publicacao:/app/data/spec/publicacao:ro

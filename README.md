@@ -9,12 +9,12 @@ flowchart LR
     A[Stormglass API] --> B[SOR<br/>JSON original]
     B --> C[SOT<br/>Parquet padronizado]
     C --> D[SPEC<br/>altura da onda de surf]
-    D -.-> E[Dashboard<br/>planejado]
+    D --> E[Dashboard<br/>Streamlit]
 ```
 
 **Resultado até aqui:** em Maracaípe, a estimativa ficou, em média, a 0,04 m da previsão do Surfguru, em 24 horários de 26 a 28/12/2026. Sem a regra, a diferença era de 0,39 m. O teste cobriu apenas mar pequeno; veja as [limitações](#considerações-sobre-as-regras).
 
-**Situação:** em desenvolvimento. O pipeline atende três picos. A cada coleta, indica o melhor dia e a melhor praia da semana. A rodada diária é agendada no GitHub Actions. O dashboard é a próxima etapa.
+**Situação:** em desenvolvimento. O pipeline atende três picos. A cada coleta, indica o melhor dia e a melhor praia da semana. A rodada diária é agendada no GitHub Actions, e o resultado aparece em um dashboard.
 
 ---
 
@@ -200,6 +200,7 @@ Para cada praia e dia, o pipeline encontra as 3 horas seguidas de maior nota, en
 | Docker | Containerização do ambiente |
 | Docker Compose | Execução do ambiente |
 | GitHub Actions | Agendamento da rodada diária |
+| Streamlit e Altair | Dashboard |
 | Stormglass API | Coleta de previsões meteorológicas e oceanográficas |
 | PyArrow | Leitura, transformação e gravação de Parquet |
 | DuckDB | Consultas SQL diretamente nos arquivos Parquet |
@@ -225,8 +226,13 @@ surf-analytics/
 │   └── spec/
 │       └── dicionario_dados.md
 │
+├── dashboards/
+│   ├── app.py
+│   └── requirements.txt
+│
 ├── docker/
-│   └── Dockerfile
+│   ├── Dockerfile
+│   └── Dockerfile.dashboard
 │
 ├── sql/
 │   └── validation/
@@ -250,6 +256,7 @@ surf-analytics/
 │   │   └── validar_spec.py
 │   │
 │   └── spec/
+│       ├── publicar_previsao.py
 │       ├── recomendar_semana.py
 │       └── regras_surf.py
 │
@@ -317,7 +324,7 @@ O pipeline foi feito para rodar uma vez por dia. Cada rodada busca novamente os 
 MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m src.pipeline
 ```
 
-O comando executa coleta, SOT, SPEC, verificação de qualidade e recomendação. Se uma etapa falhar, as seguintes não rodam e a recomendação anterior é mantida. O registro fica em `data/logs/`.
+O comando executa coleta, SOT, SPEC, verificação de qualidade, recomendação e publicação. Se uma etapa falhar, as seguintes não rodam e a previsão publicada antes é mantida. O registro fica em `data/logs/`.
 
 Para reprocessar a última coleta sem gastar chamadas da API, acrescente `--sem-coleta`.
 
@@ -333,6 +340,16 @@ O workflow `.github/workflows/rodada_diaria.yml` executa a rodada todos os dias 
 Sem a variável, o agendamento fica desativado. O botão *Run workflow*, na aba *Actions*, funciona nos dois casos.
 
 A recomendação aparece na página de cada execução. A SPEC e os logs ficam disponíveis por 3 dias como artefato e depois são apagados pelo GitHub. Cada rodada é independente, porque busca os 7 dias completos.
+
+### Dashboard
+
+O dashboard em Streamlit mostra a melhor opção da semana, os empates técnicos, a evolução da nota por praia e o detalhe de cada dia por horário.
+
+```bash
+docker compose up dashboard
+```
+
+Depois, abra <http://localhost:8501>. Ele lê os arquivos de `data/spec/publicacao/`, gerados pela rodada diária. Quando essa pasta não existe, como na versão hospedada, lê a branch `dados` deste repositório, que o GitHub Actions substitui a cada rodada.
 
 ### Etapas individuais
 
@@ -445,15 +462,14 @@ Esse documento descreve os campos, seus significados, tipos e respectivas unidad
 | Dicionário de dados | Documentado |
 | Altura da onda de surf | Implementada (experimental) |
 | Vento, nota de 0 a 10 e recomendação da semana | Implementados (experimental) |
-| Desenvolvimento dos dashboards | Pendente |
+| Dashboard | Implementado |
 
 ---
 
 ## 🗺️ Próximos passos
 
-1. Construir o dashboard com a evolução da semana.
-2. Ampliar os testes automatizados e executá-los a cada envio.
-3. Validar a altura e a nota com mar maior e observação na praia.
+1. Ampliar os testes automatizados e executá-los a cada envio.
+2. Validar a altura e a nota com mar maior e observação na praia.
 
 ---
 
