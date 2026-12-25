@@ -14,7 +14,7 @@ flowchart LR
 
 **Resultado até aqui:** em Maracaípe, a estimativa ficou, em média, a 0,04 m da previsão do Surfguru, em 24 horários de 26 a 28/12/2026. Sem a regra, a diferença era de 0,39 m. O teste cobriu apenas mar pequeno; veja as [limitações](#considerações-sobre-as-regras).
 
-**Situação:** em desenvolvimento. O pipeline atende três picos e roda por comandos manuais. A cada coleta, indica o melhor dia e a melhor praia da semana. Agendamento e dashboard são as próximas etapas.
+**Situação:** em desenvolvimento. O pipeline atende três picos. A cada coleta, indica o melhor dia e a melhor praia da semana. A rodada diária é agendada no GitHub Actions. O dashboard é a próxima etapa.
 
 ---
 
@@ -198,7 +198,8 @@ Para cada praia e dia, o pipeline encontra as 3 horas seguidas de maior nota, en
 |---|---|
 | Python | Desenvolvimento do pipeline de dados |
 | Docker | Containerização do ambiente |
-| Docker Compose | Orquestração dos serviços |
+| Docker Compose | Execução do ambiente |
+| GitHub Actions | Agendamento da rodada diária |
 | Stormglass API | Coleta de previsões meteorológicas e oceanográficas |
 | PyArrow | Leitura, transformação e gravação de Parquet |
 | DuckDB | Consultas SQL diretamente nos arquivos Parquet |
@@ -259,6 +260,9 @@ surf-analytics/
 │   ├── test_regras_surf.py
 │   └── testar_conexao_stormglass.py
 │
+├── .github/
+│   └── workflows/
+│       └── rodada_diaria.yml
 ├── .env.example
 ├── .gitignore
 ├── compose.yaml
@@ -316,6 +320,19 @@ MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m src.pipeline
 O comando executa coleta, SOT, SPEC, verificação de qualidade e recomendação. Se uma etapa falhar, as seguintes não rodam e a recomendação anterior é mantida. O registro fica em `data/logs/`.
 
 Para reprocessar a última coleta sem gastar chamadas da API, acrescente `--sem-coleta`.
+
+### Agendamento no GitHub Actions
+
+O workflow `.github/workflows/rodada_diaria.yml` executa a rodada todos os dias às 4h30, no horário de Pernambuco. O GitHub pode atrasar o início.
+
+| Configuração | Onde | Valor |
+|---|---|---|
+| `STORMGLASS_API_KEY` | *Settings → Secrets and variables → Actions → Secrets* | Chave da API |
+| `RODADA_DIARIA` | *Settings → Secrets and variables → Actions → Variables* | `ativado` ou `desativado` |
+
+Sem a variável, o agendamento fica desativado. O botão *Run workflow*, na aba *Actions*, funciona nos dois casos.
+
+A recomendação aparece na página de cada execução. A SPEC e os logs ficam disponíveis por 3 dias como artefato e depois são apagados pelo GitHub. Cada rodada é independente, porque busca os 7 dias completos.
 
 ### Etapas individuais
 
@@ -435,9 +452,8 @@ Esse documento descreve os campos, seus significados, tipos e respectivas unidad
 ## 🗺️ Próximos passos
 
 1. Construir o dashboard com a evolução da semana.
-2. Agendar a rodada diária, com aviso de falha.
-3. Ampliar os testes automatizados.
-4. Validar a altura e a nota com mar maior e observação na praia.
+2. Ampliar os testes automatizados e executá-los a cada envio.
+3. Validar a altura e a nota com mar maior e observação na praia.
 
 ---
 

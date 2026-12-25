@@ -1,5 +1,4 @@
-
-requests
-python-dotenv
-pyarrow
-duckdb
+duckdb==2.0.0
+pyarrow==26.0.0
+python-dotenv==1.2.4
+requests==2.34.2

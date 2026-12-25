@@ -1,0 +1,59 @@
+name: Rodada diária
+
+on:
+  schedule:
+    # 7h30 em UTC, 4h30 em Pernambuco.
+    - cron: "30 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Evita duas rodadas ao mesmo tempo, que gastariam a cota da API.
+concurrency:
+  group: rodada-diaria
+
+jobs:
+  atualizar-previsao:
+    # O agendamento só roda com a variável RODADA_DIARIA igual a "ativado".
+    # O disparo manual funciona sempre.
+    if: github.event_name == 'workflow_dispatch' || vars.RODADA_DIARIA == 'ativado'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configurar a chave da API
+        env:
+          STORMGLASS_API_KEY: ${{ secrets.STORMGLASS_API_KEY }}
+        run: |
+          if [ -z "$STORMGLASS_API_KEY" ]; then
+            echo "::error::Cadastre o segredo STORMGLASS_API_KEY no repositório."
+            exit 1
+          fi
+          echo "STORMGLASS_API_KEY=$STORMGLASS_API_KEY" > .env
+
+      - name: Atualizar a previsão dos próximos 7 dias
+        shell: bash
+        run: |
+          docker compose build --quiet
+          docker compose run --rm -T ingestion python -m src.pipeline | tee rodada.log
+
+      - name: Mostrar o resultado na página da execução
+        if: always()
+        run: |
+          if [ -f rodada.log ]; then
+            { echo '```text'; cat rodada.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Guardar os dados por 3 dias
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: previsao-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            data/spec
+            data/logs
+          retention-days: 3
+          if-no-files-found: ignore
