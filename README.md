@@ -1,10 +1,20 @@
 # 🌊 Surf Analytics
 
-Projeto de Engenharia e Análise de Dados que utiliza previsões meteorológicas e informações oceanográficas para analisar as condições de surf em praias do litoral de Pernambuco.
+Pipeline de dados que coleta previsões do mar para Pernambuco, organiza os dados em camadas e estima a **altura da onda de surf**, com Python, Docker, Parquet, DuckDB e SQL.
 
-O objetivo é transformar dados brutos de previsão em informações úteis para surfistas, permitindo identificar boas condições para a prática do surf, comparar praias e descobrir os melhores dias e horários para entrar no mar.
+A altura informada pelos modelos oceanográficos não é a que o surfista costuma ver nos sites de previsão. O projeto parte do dado bruto da API e aplica uma regra de negócio documentada e testada para chegar a uma estimativa mais próxima dessa referência.
 
-Além de explorar o domínio do surf, o projeto busca aplicar conceitos de Engenharia de Dados, modelagem analítica, SQL e indicadores de negócio.
+```mermaid
+flowchart LR
+    A[Stormglass API] --> B[SOR<br/>JSON original]
+    B --> C[SOT<br/>Parquet padronizado]
+    C --> D[SPEC<br/>altura da onda de surf]
+    D -.-> E[Dashboard<br/>planejado]
+```
+
+**Resultado até aqui:** em Maracaípe, a estimativa ficou, em média, a 0,04 m da previsão do Surfguru, em 24 horários de 26 a 28/12/2026. Sem a regra, a diferença era de 0,39 m. O teste cobriu apenas mar pequeno; veja as [limitações](#considerações-sobre-as-regras).
+
+**Situação:** em desenvolvimento. O pipeline roda por comandos manuais e atende um pico. Vários picos, agendamento e dashboard são as próximas etapas.
 
 ---
 
@@ -22,7 +32,7 @@ Além de explorar o domínio do surf, o projeto busca aplicar conceitos de Engen
 
 O projeto começa com a análise de condições de surf no litoral sul de Pernambuco.
 
-**Localização inicial:** ponto costeiro configurado para a coleta:
+**Localização inicial:** praia de Maracaípe, em Ipojuca:
 - Latitude: `-8.52576`
 - Longitude: `-35.00520`
 
@@ -109,7 +119,6 @@ A SPEC utiliza uma única coluna chamada `fontes`, contendo as fontes distintas 
 Exemplos:
 - `noaa`
 - `noaa, meto`
-- `noaa, meto, dwd`
 
 A rastreabilidade individual por parâmetro permanece na SOT.
 
@@ -314,11 +323,11 @@ As validações são realizadas utilizando DuckDB e consultas SQL diretamente no
 
 ### SOT
 
-Verifica:
-- Quantidade de registros.
-- Integridade temporal.
-- Valores nulos.
-- Rastreabilidade das fontes selecionadas.
+Verifica quantos registros vieram de cada fonte, por parâmetro.
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m src.transformacao.validar_sot
+```
 
 ### SPEC
 
@@ -329,7 +338,19 @@ Verifica:
 - Consolidação das fontes.
 - Estrutura e tipos das colunas.
 
+```bash
+MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m src.transformacao.validar_spec
+```
+
 Os resultados são exportados em arquivos TXT para facilitar a análise.
+
+**Limitação atual:** o caminho do Parquet está fixo nos arquivos SQL e precisa ser atualizado a cada coleta. A validação informa os problemas, mas ainda não interrompe o pipeline.
+
+### Testes
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m unittest tests.test_regras_surf -v
+```
 
 ---
 
@@ -365,12 +386,15 @@ Esse documento descreve os campos, seus significados, tipos e respectivas unidad
 
 ## 🗺️ Próximos passos
 
-1. Validar a altura da onda de surf com mar maior e observação na praia.
-2. Desenvolver o indicador geral de qualidade do surf.
-3. Implementar a classificação de direção e intensidade do vento.
-4. Expandir a coleta para outros picos de surf.
-5. Desenvolver análises comparativas entre praias e períodos.
-6. Construir dashboards analíticos para acompanhamento das condições de surf.
+1. Cadastrar vários picos (Maracaípe, Itapuama e Cupe) e identificar o pico em todas as camadas.
+2. Processar o histórico de coletas sem duplicar dados.
+3. Fazer a validação interromper o pipeline quando encontrar dados inválidos.
+4. Ampliar os testes automatizados.
+5. Agendar a coleta diária, com logs e aviso de falha.
+6. Classificar a direção e a intensidade do vento.
+7. Criar o indicador de qualidade do surf, de 0 a 10.
+8. Construir o dashboard com os melhores horários por praia.
+9. Validar a altura da onda de surf com mar maior e observação na praia.
 
 ---
 
