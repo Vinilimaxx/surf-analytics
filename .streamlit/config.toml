@@ -1,0 +1,10 @@
+[theme]
+base = "light"
+# Violeta, para não se confundir com as cores das praias nem com alertas.
+primaryColor = "#8370ea"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

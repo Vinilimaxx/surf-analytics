@@ -15,20 +15,16 @@ DADOS_PUBLICADOS = (
 
 FUSO = "America/Recife"
 DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
+SEMANA = "Semana toda"
+MARGEM_EMPATE = 0.5
+ALTURA_GRAFICO = 200
 
 # A cor acompanha a praia em todos os gráficos.
 PRAIAS = {"maracaipe": "Maracaípe", "itapuama": "Itapuama", "cupe": "Cupe"}
-CORES = {
-    "light": ["#257de0", "#f47230", "#00b894"],
-    "dark": ["#338ced", "#e76624", "#00a888"],
-}
+CORES = ["#257de0", "#f47230", "#00b894"]
 
-MEDIDAS = {
-    "Nota": ("indicador_surf", "Nota (0 a 10)", ".1f"),
-    "Altura": ("altura_onda_surf", "Altura da onda (m)", ".2f"),
-    "Período": ("periodo_onda", "Período (s)", ".1f"),
-    "Vento": ("vento_kmh", "Vento (km/h)", ".0f"),
-}
+# Do valor mais baixo, próximo do fundo da tela, ao mais alto.
+ESCALA_NOTA = ["#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]
 
 
 def numero(valor, casas=1):
@@ -57,6 +53,8 @@ def carregar():
         tabela["praia"] = tabela["id_pico"].map(PRAIAS)
         tabela["vento_kmh"] = tabela["velocidade_vento"] * 3.6
 
+    previsao["momento"] = local.dt.tz_localize(None)
+    previsao["rotulo"] = previsao["dia"].map(rotulo_dia)
     recomendacao["rotulo"] = recomendacao["dia"].map(rotulo_dia)
     recomendacao["horario"] = (
         recomendacao["hora_inicio"].astype(str)
@@ -69,59 +67,115 @@ def carregar():
 
 
 def cor_praia():
-    tema = st.context.theme.type or "light"
-
+    # A legenda é única e fica acima dos gráficos.
     return alt.Color(
         "praia:N",
-        title=None,
-        scale=alt.Scale(domain=list(PRAIAS.values()), range=CORES[tema]),
-        legend=alt.Legend(orient="top"),
+        scale=alt.Scale(domain=list(PRAIAS.values()), range=CORES),
+        legend=None,
     )
 
 
-def mostrar_destaque(recomendacao):
-    ordenada = recomendacao.sort_values("indicador_surf", ascending=False)
+def mostrar_filtros(recomendacao):
+    """Mostra os filtros no topo e devolve o dia e as praias escolhidos."""
+
+    dias = sorted(recomendacao["dia"].unique())
+    coluna_dia, coluna_praia = st.columns([5, 3])
+
+    dia = coluna_dia.segmented_control(
+        "Data",
+        [SEMANA, *dias],
+        default=SEMANA,
+        required=True,
+        format_func=lambda x: x if x == SEMANA else rotulo_dia(x),
+    )
+    praias = coluna_praia.pills(
+        "Praias",
+        list(PRAIAS.values()),
+        default=list(PRAIAS.values()),
+        selection_mode="multi",
+    )
+
+    return (None if dia == SEMANA else dia), (praias or list(PRAIAS.values()))
+
+
+def mostrar_destaque(sessoes, previsao):
+    """Mostra a melhor opção dentro dos filtros escolhidos."""
+
+    ordenada = sessoes.sort_values("indicador_surf", ascending=False)
     melhor = ordenada.iloc[0]
+    horas = previsao[
+        (previsao["dia"] == melhor["dia"])
+        & (previsao["id_pico"] == melhor["id_pico"])
+        & (previsao["hora"] >= melhor["hora_inicio"])
+        & (previsao["hora"] < melhor["hora_fim"])
+    ]
 
-    st.subheader(
-        f"Melhor opção: {rotulo_dia(melhor['dia'])}, "
-        f"{melhor['horario']}, em {melhor['praia']}"
+    with st.container(border=True):
+        colunas = st.columns([3.2, 1, 1, 1, 1.1, 1, 1])
+
+        colunas[0].metric(
+            "Melhor local e horário",
+            f"{melhor['praia']}, {melhor['rotulo']}, {melhor['horario']}",
+        )
+
+        for coluna, (titulo, valor) in zip(colunas[1:], (
+            ("Nota (0 a 10)", numero(melhor["indicador_surf"])),
+            ("Onda", f"{numero(melhor['altura_onda_surf'], 2)} m"),
+            ("Período", f"{numero(melhor['periodo_onda'])} s"),
+            (
+                f"Vento {melhor['tipo_vento']}",
+                f"{numero(melhor['vento_kmh'], 0)} km/h",
+            ),
+            ("Água", f"{numero(horas['temperatura_agua'].mean(), 0)} °C"),
+            ("Chuva (mm/h)", numero(horas["precipitacao"].mean())),
+        )):
+            coluna.metric(titulo, valor)
+
+        empatadas = ordenada.iloc[1:]
+        empatadas = empatadas[
+            melhor["indicador_surf"] - empatadas["indicador_surf"]
+            < MARGEM_EMPATE
+        ]
+
+        if not empatadas.empty:
+            opcoes = "; ".join(
+                f"{linha.praia}, {linha.rotulo}, {linha.horario} "
+                f"({numero(linha.indicador_surf)})"
+                for linha in empatadas.head(3).itertuples()
+            )
+            restantes = len(empatadas) - 3
+            if restantes > 0:
+                opcoes += f"; e mais {restantes}"
+
+            st.markdown(
+                f"**Empate técnico** (menos de 0,5 ponto de diferença): "
+                f"{opcoes}."
+            )
+
+
+def mostrar_legenda(praias):
+    itens = "".join(
+        f'<span style="margin-right:1.2rem"><span style="display:inline-block;'
+        f'width:.75rem;height:.75rem;border-radius:3px;background:{cor};'
+        f'margin-right:.4rem"></span>{praia}</span>'
+        for praia, cor in zip(PRAIAS.values(), CORES)
+        if praia in praias
+    )
+    st.markdown(itens, unsafe_allow_html=True)
+
+
+def grafico_semana(recomendacao, dia):
+    """Nota por dia e praia; o dia filtrado fica em evidência."""
+
+    dados = recomendacao.assign(
+        evidencia=(recomendacao["dia"] == dia) if dia else True
     )
 
-    for coluna, (titulo, valor) in zip(st.columns(4), (
-        ("Nota", f"{numero(melhor['indicador_surf'])} de 10"),
-        ("Altura da onda", f"{numero(melhor['altura_onda_surf'], 2)} m"),
-        ("Período", f"{numero(melhor['periodo_onda'])} s"),
-        (
-            f"Vento {melhor['tipo_vento']}",
-            f"{numero(melhor['vento_kmh'], 0)} km/h",
-        ),
-    )):
-        coluna.metric(titulo, valor)
-
-    empatadas = ordenada[ordenada["melhor_da_semana"]].iloc[1:]
-
-    if not empatadas.empty:
-        opcoes = "; ".join(
-            f"{linha.praia}, {linha.rotulo}, {linha.horario} "
-            f"(nota {numero(linha.indicador_surf)})"
-            for linha in empatadas.itertuples()
-        )
-        st.info(
-            f"**Empate técnico:** a diferença é menor que 0,5 ponto. "
-            f"Também valem: {opcoes}."
-        )
-
-
-def mostrar_semana(recomendacao):
-    st.subheader("Evolução da semana")
-    st.caption("Nota da melhor sessão de 3 horas de cada dia, entre 5h e 17h.")
-
-    grafico = alt.Chart(recomendacao).mark_bar(cornerRadiusEnd=4).encode(
+    return alt.Chart(dados).mark_bar(cornerRadiusEnd=4).encode(
         x=alt.X(
             "rotulo:N",
             title=None,
-            sort=list(recomendacao["rotulo"].unique()),
+            sort=list(recomendacao.sort_values("dia")["rotulo"].unique()),
             scale=alt.Scale(paddingInner=0.35),
             axis=alt.Axis(
                 labelAngle=0,
@@ -135,10 +189,11 @@ def mostrar_semana(recomendacao):
         ),
         y=alt.Y(
             "indicador_surf:Q",
-            title="Nota (0 a 10)",
+            title=None,
             scale=alt.Scale(domain=[0, 10]),
         ),
         color=cor_praia(),
+        opacity=alt.condition("datum.evidencia", alt.value(1), alt.value(0.3)),
         tooltip=[
             alt.Tooltip("praia:N", title="Praia"),
             alt.Tooltip("rotulo:N", title="Dia"),
@@ -147,88 +202,148 @@ def mostrar_semana(recomendacao):
             alt.Tooltip("altura_onda_surf:Q", title="Altura (m)", format=".2f"),
             alt.Tooltip("vento_kmh:Q", title="Vento (km/h)", format=".0f"),
         ],
-    ).properties(height=300)
-
-    st.altair_chart(grafico, width="stretch")
-
-
-def mostrar_dia(previsao, recomendacao):
-    st.subheader("Hora a hora")
-
-    dias = sorted(recomendacao["dia"].unique())
-    melhor_dia = recomendacao.loc[recomendacao["indicador_surf"].idxmax(), "dia"]
-
-    coluna_dia, coluna_medida = st.columns([1, 2])
-    dia = coluna_dia.selectbox(
-        "Dia",
-        dias,
-        index=dias.index(melhor_dia),
-        format_func=rotulo_dia,
     )
-    medida = coluna_medida.segmented_control(
-        "Medida",
-        list(MEDIDAS),
-        default="Nota",
-        required=True,
-    )
-    campo, titulo, formato = MEDIDAS[medida]
 
-    horas = previsao[
-        (previsao["dia"] == dia) & previsao["hora"].between(5, 17)
-    ]
 
-    base = alt.Chart(horas).encode(
+def grafico_mapa(horas, dia, limites):
+    """Mapa de calor: hora por dia na semana, ou hora por praia em um dia."""
+
+    if dia:
+        dados, linha = horas, "praia"
+        ordem = list(PRAIAS.values())
+    else:
+        # Em cada horário da semana, mostra a praia de maior nota.
+        dados = horas.loc[
+            horas.groupby("momento")["indicador_surf"].idxmax()
+        ]
+        linha = "rotulo"
+        ordem = list(dados.sort_values("dia")["rotulo"].unique())
+
+    return alt.Chart(dados).mark_rect(cornerRadius=3).encode(
         x=alt.X(
+            "hora:O",
+            title="Hora",
+            scale=alt.Scale(padding=0.06),
+            axis=alt.Axis(labelAngle=0),
+        ),
+        y=alt.Y(
+            f"{linha}:N",
+            title=None,
+            sort=ordem,
+            scale=alt.Scale(padding=0.08),
+        ),
+        color=alt.Color(
+            "indicador_surf:Q",
+            title="Nota",
+            scale=alt.Scale(domain=limites, range=ESCALA_NOTA),
+            legend=alt.Legend(gradientLength=130, tickCount=4),
+        ),
+        tooltip=[
+            alt.Tooltip("rotulo:N", title="Dia"),
+            alt.Tooltip("hora:O", title="Hora"),
+            alt.Tooltip("praia:N", title="Praia"),
+            alt.Tooltip("indicador_surf:Q", title="Nota", format=".1f"),
+        ],
+    )
+
+
+def grafico_linha(dados, campo, titulo, formato, dia):
+    """Evolução de uma medida, por hora do dia ou ao longo da semana."""
+
+    iguais = (
+        dados["praia"].nunique() > 1
+        and dados.groupby("momento")[campo].nunique().max() == 1
+    )
+
+    if iguais:
+        dados = dados.drop_duplicates("momento")
+        cor = alt.value("#8a8a8a")
+        dica = []
+    else:
+        cor = cor_praia()
+        dica = [alt.Tooltip("praia:N", title="Praia")]
+
+    if dia:
+        x = alt.X(
             "hora:Q",
             title="Hora",
             scale=alt.Scale(domain=[5, 17]),
-            axis=alt.Axis(tickCount=13, format="d", grid=False),
-        ),
-        y=alt.Y(
-            f"{campo}:Q",
-            title=titulo,
-            scale=(
-                alt.Scale(domain=[0, 10])
-                if medida == "Nota"
-                else alt.Scale(zero=True)
-            ),
-        ),
+            axis=alt.Axis(tickCount=6, format="d", grid=False),
+        )
+    else:
+        x = alt.X(
+            "momento:T",
+            title=None,
+            axis=alt.Axis(format="%d/%m", tickCount="day", grid=False),
+        )
+
+    base = alt.Chart(dados).encode(
+        x=x,
+        y=alt.Y(f"{campo}:Q", title=None, scale=alt.Scale(zero=True)),
+        color=cor,
+        tooltip=dica + [
+            alt.Tooltip("rotulo:N", title="Dia"),
+            alt.Tooltip("hora:Q", title="Hora"),
+            alt.Tooltip(f"{campo}:Q", title=titulo, format=formato),
+        ],
     )
 
-    if medida == "Vento":
-        # As três praias recebem o mesmo vento do modelo.
-        if horas.groupby("hora")[campo].nunique().max() == 1:
-            st.caption("O modelo prevê o mesmo vento para as três praias.")
-            base = base.transform_filter("datum.id_pico == 'maracaipe'")
-            cor = alt.value(CORES[st.context.theme.type or "light"][0])
-            praia = []
-        else:
-            cor, praia = cor_praia(), [alt.Tooltip("praia:N", title="Praia")]
-    else:
-        cor, praia = cor_praia(), [alt.Tooltip("praia:N", title="Praia")]
+    # Os pontos invisíveis aumentam a área em que o detalhe aparece.
+    grafico = base.mark_line(strokeWidth=2) + base.mark_point(
+        size=70 if dia else 120,
+        filled=True,
+        opacity=1 if dia else 0,
+    )
 
-    dica = praia + [
-        alt.Tooltip("hora:Q", title="Hora"),
-        alt.Tooltip(f"{campo}:Q", title=titulo, format=formato),
-    ]
-    grafico = (
-        base.mark_line(strokeWidth=2).encode(color=cor)
-        + base.mark_point(size=70, filled=True, opacity=1).encode(
-            color=cor,
-            tooltip=dica,
+    return grafico, iguais
+
+
+def mostrar_painel(coluna, titulo, legenda, grafico):
+    with coluna.container(border=True):
+        st.markdown(f"**{titulo}** :gray[:small[{legenda}]]")
+        st.altair_chart(
+            grafico.properties(height=ALTURA_GRAFICO),
+            width="stretch",
         )
-    ).properties(height=300)
 
-    st.altair_chart(grafico, width="stretch")
 
-    with st.expander("Ver os números em tabela"):
+def mostrar_ranking(coluna, sessoes):
+    with coluna.container(border=True):
+        st.markdown("**Melhores sessões** :gray[:small[3 horas seguidas]]")
         st.dataframe(
-            horas.sort_values(["hora", "praia"])[[
-                "hora", "praia", "indicador_surf", "altura_onda_surf",
-                "periodo_onda", "vento_kmh", "tipo_vento", "intensidade_vento",
+            sessoes.sort_values("indicador_surf", ascending=False)[
+                ["rotulo", "horario", "praia", "indicador_surf"]
+            ],
+            hide_index=True,
+            height=ALTURA_GRAFICO,
+            width="stretch",
+            column_config={
+                "rotulo": "Dia",
+                "horario": "Horário",
+                "praia": "Praia",
+                "indicador_surf": st.column_config.ProgressColumn(
+                    "Nota",
+                    min_value=0,
+                    max_value=10,
+                    format="%.1f",
+                ),
+            },
+        )
+
+
+def mostrar_tabela(horas):
+    with st.expander("Ver todos os números"):
+        st.dataframe(
+            horas.sort_values(["momento", "praia"])[[
+                "rotulo", "hora", "praia", "indicador_surf",
+                "altura_onda_surf", "periodo_onda", "vento_kmh",
+                "tipo_vento", "intensidade_vento", "precipitacao",
+                "temperatura_agua",
             ]],
             hide_index=True,
+            width="stretch",
             column_config={
+                "rotulo": "Dia",
                 "hora": st.column_config.NumberColumn("Hora", format="%dh"),
                 "praia": "Praia",
                 "indicador_surf": st.column_config.NumberColumn(
@@ -245,13 +360,30 @@ def mostrar_dia(previsao, recomendacao):
                 ),
                 "tipo_vento": "Tipo de vento",
                 "intensidade_vento": "Intensidade",
+                "precipitacao": st.column_config.NumberColumn(
+                    "Chuva (mm/h)", format="%.2f"
+                ),
+                "temperatura_agua": st.column_config.NumberColumn(
+                    "Água (°C)", format="%.1f"
+                ),
             },
         )
 
 
 def main():
-    st.set_page_config(page_title="Surf Analytics", page_icon="🌊")
-    st.title("Surf em Pernambuco")
+    st.set_page_config(
+        page_title="Surf Analytics",
+        page_icon="🌊",
+        layout="wide",
+    )
+    st.markdown(
+        "<style>.stMainBlockContainer{padding:3.6rem 2rem 1rem}"
+        ".stMainBlockContainer [data-testid=stVerticalBlock]{gap:.6rem}"
+        "[data-testid=stMetricValue]{font-size:1.5rem}"
+        "[data-testid=stMetricValue],[data-testid=stMetricValue] *"
+        "{white-space:normal!important}</style>",
+        unsafe_allow_html=True,
+    )
 
     try:
         previsao, recomendacao = carregar()
@@ -260,17 +392,66 @@ def main():
         st.stop()
 
     coleta = recomendacao["data_hora_execucao"].max()
-    st.caption(
-        f"Próximos 7 dias. Previsão coletada em {coleta.tz_convert(FUSO):%d/%m/%Y às %H:%M}. "
-        "Nota para surfistas intermediários a avançados."
+
+    st.subheader(
+        "Surf em Pernambuco: próximos 7 dias "
+        f":gray[:small[Coleta de {coleta.tz_convert(FUSO):%d/%m/%Y às %H:%M}. "
+        "Nota para surfistas intermediários a avançados.]]",
+        anchor=False,
     )
 
     if pd.Timestamp.now(tz="UTC") - coleta > pd.Timedelta(hours=36):
         st.warning("A previsão está desatualizada: a última rodada não chegou.")
 
-    mostrar_destaque(recomendacao)
-    mostrar_semana(recomendacao)
-    mostrar_dia(previsao, recomendacao)
+    dia, praias = mostrar_filtros(recomendacao)
+
+    # Só entram os dias completos, os mesmos da recomendação.
+    previsao = previsao[previsao["dia"].isin(recomendacao["dia"])]
+    com_luz = previsao["hora"].between(5, 16)
+    limites = [
+        previsao.loc[com_luz, "indicador_surf"].min(),
+        previsao.loc[com_luz, "indicador_surf"].max(),
+    ]
+
+    previsao = previsao[previsao["praia"].isin(praias)]
+    recomendacao = recomendacao[recomendacao["praia"].isin(praias)]
+    sessoes = recomendacao[recomendacao["dia"] == dia] if dia else recomendacao
+    horas = previsao[previsao["dia"] == dia] if dia else previsao
+    horas_luz = horas[horas["hora"].between(5, 16)]
+
+    mostrar_destaque(sessoes, previsao)
+    mostrar_legenda(praias)
+
+    primeira = st.columns(3)
+    mostrar_painel(
+        primeira[0],
+        "Nota por dia e praia",
+        "Melhor sessão de 3 horas de cada dia",
+        grafico_semana(recomendacao, dia),
+    )
+    mostrar_painel(
+        primeira[1],
+        "Quando surfar",
+        "Nota por hora e praia" if dia else "Nota da melhor praia em cada hora",
+        grafico_mapa(horas_luz, dia, limites),
+    )
+    mostrar_ranking(primeira[2], sessoes)
+
+    linhas = horas[horas["hora"].between(5, 17)] if dia else horas
+
+    for coluna, (titulo, campo, unidade, formato) in zip(st.columns(4), (
+        ("Altura da onda", "altura_onda_surf", "metros", ".2f"),
+        ("Período", "periodo_onda", "segundos", ".1f"),
+        ("Vento", "vento_kmh", "km/h", ".0f"),
+        ("Chuva", "precipitacao", "mm/h", ".2f"),
+    )):
+        grafico, iguais = grafico_linha(linhas, campo, titulo, formato, dia)
+        legenda = f"Em {unidade}"
+        if iguais:
+            legenda += "; igual nas praias escolhidas"
+        mostrar_painel(coluna, titulo, legenda, grafico)
+
+    mostrar_tabela(horas)
 
     st.caption(
         "Nota experimental, calculada com altura, período e vento. Não considera "

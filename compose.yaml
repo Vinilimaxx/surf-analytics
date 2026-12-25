@@ -22,5 +22,6 @@ services:
     ports:
       - "127.0.0.1:8501:8501"
     volumes:
+      - ./.streamlit:/app/.streamlit:ro
       - ./dashboards:/app/dashboards:ro
       - ./data/spec/publicacao:/app/data/spec/publicacao:ro

@@ -343,7 +343,7 @@ A recomendação aparece na página de cada execução. A SPEC e os logs ficam d
 
 ### Dashboard
 
-O dashboard em Streamlit mostra a melhor opção da semana, os empates técnicos, a evolução da nota por praia e o detalhe de cada dia por horário.
+O dashboard em Streamlit ocupa a largura da tela e tem filtros de data e de praia no topo. Ele mostra o melhor local e horário, os empates técnicos, a nota por dia e praia, o mapa de horários, a lista das melhores sessões e a evolução da onda, do período, do vento e da chuva.
 
 ```bash
 docker compose up dashboard
