@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from src.ingestao.coletar_previsao import calcular_janela
 from src.pipeline import executar
-from src.qualidade import verificar_registros
+from src.qualidade.verificar_previsao import verificar_registros
 
 
 AGORA = datetime(2026, 12, 25, 20, tzinfo=timezone.utc)

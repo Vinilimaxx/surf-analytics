@@ -6,9 +6,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from src import qualidade
 from src.ingestao import coletar_previsao
-from src.spec import publicar_previsao, recomendar_semana
+from src.qualidade import verificar_previsao
+from src.recomendacao import publicar_previsao, recomendar_semana
 from src.transformacao import transformacao_sot, transformacao_spec
 
 
@@ -18,7 +18,7 @@ ETAPAS = (
     ("coleta", coletar_previsao.main),
     ("SOT", transformacao_sot.main),
     ("SPEC", transformacao_spec.main),
-    ("qualidade", qualidade.main),
+    ("qualidade", verificar_previsao.main),
     ("recomendacao", recomendar_semana.main),
     ("publicacao", publicar_previsao.main),
 )

@@ -1,8 +1,8 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from src.spec.recomendar_semana import recomendar
-from src.spec.regras_surf import (
+from src.recomendacao.recomendar_semana import recomendar
+from src.recomendacao.regras_surf import (
     calcular_indicador_surf,
     classificar_intensidade_vento,
     classificar_tipo_vento,

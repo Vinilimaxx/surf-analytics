@@ -5,7 +5,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from src.picos import PICOS, arquivos_mais_recentes
-from src.spec.regras_surf import (
+from src.recomendacao.regras_surf import (
     calcular_altura_onda_surf,
     calcular_indicador_surf,
     classificar_intensidade_vento,

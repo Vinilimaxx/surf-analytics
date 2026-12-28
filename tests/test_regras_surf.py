@@ -2,7 +2,7 @@ import unittest
 
 import pyarrow as pa
 
-from src.spec.regras_surf import calcular_altura_onda_surf
+from src.recomendacao.regras_surf import calcular_altura_onda_surf
 
 
 class TestAlturaOndaSurf(unittest.TestCase):

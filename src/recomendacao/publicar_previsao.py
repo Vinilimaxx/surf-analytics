@@ -6,7 +6,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from src.picos import arquivos_mais_recentes
-from src.spec.recomendar_semana import RECOMENDACAO_DIR, SPEC_DIR
+from src.recomendacao.recomendar_semana import RECOMENDACAO_DIR, SPEC_DIR
 
 
 PUBLICACAO_DIR = Path("/app/data/spec/publicacao")

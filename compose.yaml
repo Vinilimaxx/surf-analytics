@@ -9,6 +9,7 @@ services:
       - ./data:/app/data
       - ./sql:/app/sql
       - ./tests:/app/tests
+      - ./scripts:/app/scripts
     env_file:
       - .env
     command: python --version

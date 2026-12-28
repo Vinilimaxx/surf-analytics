@@ -5,10 +5,10 @@ from datetime import datetime, timezone
 from src.picos import arquivos_mais_recentes
 
 
-ARQUIVO_SQL = Path("/app/sql/validation/validate_spec.sql")
-ARQUIVO_TXT = Path("/app/sql/validation/validation_spec_result.txt")
+ARQUIVO_SQL = Path("/app/sql/validacao/validar_sot.sql")
+ARQUIVO_TXT = Path("/app/data/validacao/validacao_sot.txt")
 
-DATA_DIR = Path("/app/data/spec/stormglass")
+DATA_DIR = Path("/app/data/sot/stormglass")
 
 # Valida a coleta mais recente de cada pico.
 arquivos = arquivos_mais_recentes(DATA_DIR, "stormglass_*.parquet")
@@ -27,18 +27,20 @@ consultas = [
     if consulta.strip()
 ]
 
+ARQUIVO_TXT.parent.mkdir(parents=True, exist_ok=True)
+
 with ARQUIVO_TXT.open("w", encoding="utf-8") as file:
 
-    file.write("SURF ANALYTICS - VALIDACAO DA SPEC\n")
+    file.write("SURF ANALYTICS - VALIDACAO DA SOT\n")
     file.write(f"Execucao UTC: {datetime.now(timezone.utc)}\n")
-    file.write("=" * 70 + "\n")
+    file.write("=" * 60 + "\n")
 
     for i, consulta in enumerate(consultas, start=1):
 
         resultado = con.execute(consulta)
 
         file.write(f"\nVALIDACAO {i}\n")
-        file.write("-" * 70 + "\n")
+        file.write("-" * 60 + "\n")
 
         colunas = [coluna[0] for coluna in resultado.description]
         linhas = resultado.fetchall()
@@ -52,5 +54,5 @@ with ARQUIVO_TXT.open("w", encoding="utf-8") as file:
 
 con.close()
 
-print("Validacao da SPEC concluida!")
-print(f"Relatorio: {ARQUIVO_TXT}")
+print("Validacao concluida!")
+print(f"Arquivo gerado: {ARQUIVO_TXT}")
