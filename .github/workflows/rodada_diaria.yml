@@ -2,8 +2,9 @@ name: Rodada diária
 
 on:
   schedule:
-    # 7h30 em UTC, 4h30 em Pernambuco.
-    - cron: "30 7 * * *"
+    # 0h17 em UTC, 21h17 do dia anterior em Pernambuco. A folga existe porque
+    # o GitHub pode atrasar o início em várias horas.
+    - cron: "17 0 * * *"
   workflow_dispatch:
 
 # A escrita é usada apenas para publicar a previsão na branch "dados".

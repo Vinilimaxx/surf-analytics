@@ -318,7 +318,7 @@ MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python --version
 
 ### Rodada diária
 
-O pipeline foi feito para rodar uma vez por dia. Cada rodada busca novamente os próximos 7 dias, porque a previsão de uma mesma data muda conforme ela se aproxima. A recomendação usa sempre a rodada mais recente, e as anteriores são preservadas.
+O pipeline foi feito para rodar uma vez por dia. Cada rodada busca a previsão de novo, porque ela muda conforme a data se aproxima. São 9 dias inteiros, a partir do dia da coleta, para haver sempre 7 dias completos à frente. A recomendação usa sempre a rodada mais recente, e as anteriores são preservadas.
 
 ```bash
 MSYS_NO_PATHCONV=1 docker compose run --rm ingestion python -m src.pipeline
@@ -330,7 +330,7 @@ Para reprocessar a última coleta sem gastar chamadas da API, acrescente `--sem-
 
 ### Agendamento no GitHub Actions
 
-O workflow `.github/workflows/rodada_diaria.yml` executa a rodada todos os dias às 4h30, no horário de Pernambuco. O GitHub pode atrasar o início.
+O workflow `.github/workflows/rodada_diaria.yml` executa a rodada todos os dias às 21h17, no horário de Pernambuco. O GitHub pode atrasar o início em várias horas, e o horário noturno dá folga para a previsão ficar pronta antes do amanhecer.
 
 | Configuração | Onde | Valor |
 |---|---|---|
@@ -339,7 +339,7 @@ O workflow `.github/workflows/rodada_diaria.yml` executa a rodada todos os dias 
 
 Sem a variável, o agendamento fica desativado. O botão *Run workflow*, na aba *Actions*, funciona nos dois casos.
 
-A recomendação aparece na página de cada execução. A SPEC e os logs ficam disponíveis por 3 dias como artefato e depois são apagados pelo GitHub. Cada rodada é independente, porque busca os 7 dias completos.
+A recomendação aparece na página de cada execução. A SPEC e os logs ficam disponíveis por 3 dias como artefato e depois são apagados pelo GitHub. Cada rodada é independente, porque busca todos os dias novamente.
 
 ### Dashboard
 
@@ -349,7 +349,9 @@ O dashboard em Streamlit ocupa a largura da tela e tem filtros de data e de prai
 docker compose up dashboard
 ```
 
-Depois, abra <http://localhost:8501>. Ele lê os arquivos de `data/spec/publicacao/`, gerados pela rodada diária. Quando essa pasta não existe, como na versão hospedada, lê a branch `dados` deste repositório, que o GitHub Actions substitui a cada rodada.
+Depois, abra <http://localhost:8501>. Ele lê a branch `dados` deste repositório, que o GitHub Actions substitui a cada rodada. A página aberta busca dados novos a cada 15 minutos.
+
+Filtros iniciais, nomes e cores das praias, gráficos e colunas das tabelas ficam em `dashboards/configuracao.toml`. Para usar os arquivos gerados neste computador, troque `origem` para `"locais"` nesse arquivo.
 
 ### Etapas individuais
 
@@ -425,7 +427,7 @@ São validadas as coletas mais recentes de cada pico.
 A rodada diária é interrompida se a última previsão tiver:
 
 - um pico ausente ou misturado com outro;
-- horários repetidos, faltando ou menos de 168 horas;
+- horários repetidos, faltando ou menos de 192 horas;
 - valores nulos ou fora da faixa nos campos usados pela nota;
 - mais de 24 horas desde a coleta.
 

@@ -1,6 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
+from src.ingestao.coletar_previsao import calcular_janela
 from src.pipeline import executar
 from src.qualidade import verificar_registros
 
@@ -20,7 +21,7 @@ def previsao():
             "direcao_vento": 90.0,
             "indicador_surf": 5.0,
         }
-        for hora in range(169)
+        for hora in range(9 * 24)
     ]
 
 
@@ -52,6 +53,18 @@ class TestQualidade(unittest.TestCase):
             self.verificar(previsao(), AGORA + timedelta(hours=25)),
         )
         self.assertIn("nenhum", self.verificar([]))
+
+
+class TestJanela(unittest.TestCase):
+
+    def test_janela_tem_nove_dias_locais_inteiros(self):
+        # 0h17 em UTC ainda é o dia anterior em Pernambuco.
+        inicio, fim = calcular_janela(
+            datetime(2026, 12, 29, 0, 17, tzinfo=timezone.utc)
+        )
+
+        self.assertEqual(inicio, datetime(2026, 12, 28, 3, tzinfo=timezone.utc))
+        self.assertEqual(fim - inicio, timedelta(hours=9 * 24 - 1))
 
 
 class TestPipeline(unittest.TestCase):

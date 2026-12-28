@@ -21,6 +21,9 @@ PRIMEIRA_HORA = 5
 ULTIMA_HORA = 16
 HORAS_SESSAO = 3
 
+# Dias comparados para indicar a melhor opção da semana.
+DIAS_SEMANA = 7
+
 # Notas com diferença menor que esta são tratadas como empate técnico.
 MARGEM_EMPATE = 0.5
 
@@ -60,7 +63,8 @@ def recomendar(registros):
     Resume cada dia e pico pela melhor sessão e marca as melhores opções.
 
     Usa apenas dias com todos os horários de luz, para que um dia
-    incompleto não seja comparado com um dia inteiro.
+    incompleto não seja comparado com um dia inteiro. Se a coleta foi feita
+    à noite, o próprio dia da coleta fica de fora.
     """
 
     grupos = defaultdict(list)
@@ -82,6 +86,10 @@ def recomendar(registros):
         if len(linhas) != ULTIMA_HORA - PRIMEIRA_HORA + 1:
             continue
 
+        coleta = linhas[0]["data_hora_execucao"].astimezone(FUSO_PERNAMBUCO)
+        if (data, ULTIMA_HORA) < (coleta.date(), coleta.hour):
+            continue
+
         sessao = melhor_sessao(sorted(linhas, key=lambda x: x["hora"]))
         tipos = [linha["tipo_vento"] for linha in sessao]
 
@@ -101,7 +109,10 @@ def recomendar(registros):
     if not resumo:
         raise ValueError("Nenhum dia completo para recomendar.")
 
-    melhor_semana = max(linha["indicador_surf"] for linha in resumo)
+    semana = sorted({linha["data"] for linha in resumo})[:DIAS_SEMANA]
+    melhor_semana = max(
+        linha["indicador_surf"] for linha in resumo if linha["data"] in semana
+    )
 
     for linha in resumo:
         melhor_dia = max(
@@ -113,7 +124,8 @@ def recomendar(registros):
             melhor_dia - linha["indicador_surf"] < MARGEM_EMPATE
         )
         linha["melhor_da_semana"] = (
-            melhor_semana - linha["indicador_surf"] < MARGEM_EMPATE
+            linha["data"] in semana
+            and melhor_semana - linha["indicador_surf"] < MARGEM_EMPATE
         )
 
     return resumo

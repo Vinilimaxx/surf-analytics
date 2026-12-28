@@ -59,6 +59,19 @@ class TestIndicador(unittest.TestCase):
 
 class TestRecomendacao(unittest.TestCase):
 
+    def test_coleta_noturna_recomenda_sete_dias_seguintes(self):
+        coleta = datetime(2026, 12, 21, 0, 17, tzinfo=timezone.utc)
+        registros = [
+            {**linha, "data_hora_execucao": coleta}
+            for data in range(20, 29)
+            for linha in dia("cupe", [9 if data in (20, 28) else 5] * 13, data)
+        ]
+        resumo = recomendar(registros)
+        semana = [x["data"].day for x in resumo if x["melhor_da_semana"]]
+
+        self.assertEqual([x["data"].day for x in resumo], list(range(21, 29)))
+        self.assertEqual(semana, list(range(21, 28)))
+
     def test_escolhe_sessao_praia_e_trata_empate(self):
         manha = [8, 8, 8] + [2] * 10
         resumo = {

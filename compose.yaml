@@ -19,9 +19,12 @@ services:
       context: .
       dockerfile: docker/Dockerfile.dashboard
     profiles: [dashboard]
+    # Volta sozinho quando o Docker é aberto.
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8501:8501"
     volumes:
       - ./.streamlit:/app/.streamlit:ro
       - ./dashboards:/app/dashboards:ro
+      # Usada apenas com origem = "locais" em dashboards/configuracao.toml.
       - ./data/spec/publicacao:/app/data/spec/publicacao:ro

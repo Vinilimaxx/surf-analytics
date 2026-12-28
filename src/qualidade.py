@@ -10,7 +10,8 @@ from src.picos import PICOS, arquivos_mais_recentes
 
 SPEC_DIR = Path("/app/data/spec/stormglass")
 
-HORAS_ESPERADAS = 7 * 24
+# O dia da coleta e os 7 seguintes.
+HORAS_ESPERADAS = 8 * 24
 IDADE_MAXIMA = timedelta(hours=24)
 
 # Limites físicos amplos: servem para pegar erros, não mar incomum.

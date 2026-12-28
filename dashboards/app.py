@@ -1,6 +1,8 @@
 """Dashboard do Surf Analytics: melhor dia e melhor praia da semana."""
 
 import os
+import time
+import tomllib
 from pathlib import Path
 
 import altair as alt
@@ -20,8 +22,11 @@ MARGEM_EMPATE = 0.5
 ALTURA_GRAFICO = 200
 
 # A cor acompanha a praia em todos os gráficos.
-PRAIAS = {"maracaipe": "Maracaípe", "itapuama": "Itapuama", "cupe": "Cupe"}
-CORES = ["#257de0", "#f47230", "#00b894"]
+CONFIG = tomllib.loads(
+    (Path(__file__).parent / "configuracao.toml").read_text(encoding="utf-8")
+)
+PRAIAS = {id_pico: item["nome"] for id_pico, item in CONFIG["praias"].items()}
+CORES = [item["cor"] for item in CONFIG["praias"].values()]
 
 # Do valor mais baixo, próximo do fundo da tela, ao mais alto.
 ESCALA_NOTA = ["#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]
@@ -35,12 +40,8 @@ def rotulo_dia(data):
     return f"{DIAS[data.weekday()]} {data:%d/%m}"
 
 
-@st.cache_data(ttl="1h", show_spinner="Carregando a previsão...")
-def carregar():
-    origem = os.getenv("SURF_DADOS") or (
-        str(DADOS_LOCAIS) if DADOS_LOCAIS.exists() else DADOS_PUBLICADOS
-    )
-
+@st.cache_data(ttl="10m", show_spinner="Carregando a previsão...")
+def carregar(origem, praias):
     previsao = pd.read_parquet(f"{origem}/previsao_semana.parquet")
     recomendacao = pd.read_parquet(f"{origem}/recomendacao_semana.parquet")
 
@@ -50,7 +51,7 @@ def carregar():
     recomendacao["dia"] = pd.to_datetime(recomendacao["data"]).dt.date
 
     for tabela in (previsao, recomendacao):
-        tabela["praia"] = tabela["id_pico"].map(PRAIAS)
+        tabela["praia"] = tabela["id_pico"].map(praias)
         tabela["vento_kmh"] = tabela["velocidade_vento"] * 3.6
 
     previsao["momento"] = local.dt.tz_localize(None)
@@ -84,14 +85,20 @@ def mostrar_filtros(recomendacao):
     dia = coluna_dia.segmented_control(
         "Data",
         [SEMANA, *dias],
-        default=SEMANA,
+        default=(
+            dias[0]
+            if CONFIG["filtros"]["data_inicial"] == "primeiro_dia"
+            else SEMANA
+        ),
         required=True,
         format_func=lambda x: x if x == SEMANA else rotulo_dia(x),
     )
     praias = coluna_praia.pills(
         "Praias",
         list(PRAIAS.values()),
-        default=list(PRAIAS.values()),
+        default=[
+            PRAIAS[id_pico] for id_pico in CONFIG["filtros"]["praias_iniciais"]
+        ],
         selection_mode="multi",
     )
 
@@ -307,66 +314,84 @@ def mostrar_painel(coluna, titulo, legenda, grafico):
         )
 
 
+def mostrar_dados(dados, campos, **opcoes):
+    """Mostra uma tabela com as colunas definidas na configuração."""
+
+    colunas = {}
+
+    for campo, item in campos.items():
+        if item["formato"] == "barra":
+            colunas[campo] = st.column_config.ProgressColumn(
+                item["titulo"], min_value=0, max_value=10, format="%.1f"
+            )
+        elif item["formato"]:
+            colunas[campo] = st.column_config.NumberColumn(
+                item["titulo"], format=item["formato"]
+            )
+        else:
+            colunas[campo] = item["titulo"]
+
+    st.dataframe(
+        dados[list(campos)],
+        hide_index=True,
+        width="stretch",
+        column_config=colunas,
+        **opcoes,
+    )
+
+
+@st.fragment(run_every="15m")
+def atualizar_sozinho():
+    """Recarrega a página aberta para buscar a rodada mais nova."""
+
+    agora = time.time()
+    ultima = st.session_state.setdefault("ultima_atualizacao", agora)
+
+    if agora - ultima > 14 * 60:
+        st.session_state["ultima_atualizacao"] = agora
+        st.rerun()
+
+
+def conferir_configuracao(previsao, recomendacao):
+    """Explica na tela os erros de digitação no arquivo de configuração."""
+
+    numericos = previsao.select_dtypes("number").columns
+    erros = [
+        f"[{secao}] não aceita o campo `{campo}`"
+        for secao, aceitos in (
+            ("graficos", numericos),
+            ("tabela_sessoes", recomendacao.columns),
+            ("tabela_completa", previsao.columns),
+        )
+        for campo in CONFIG[secao]
+        if campo not in aceitos
+    ]
+    erros += [
+        f"[filtros] a praia `{id_pico}` não está em [praias]"
+        for id_pico in CONFIG["filtros"]["praias_iniciais"]
+        if id_pico not in PRAIAS
+    ]
+
+    if erros:
+        st.error("Revise dashboards/configuracao.toml: " + "; ".join(erros))
+        st.stop()
+
+
 def mostrar_ranking(coluna, sessoes):
     with coluna.container(border=True):
         st.markdown("**Melhores sessões** :gray[:small[3 horas seguidas]]")
-        st.dataframe(
-            sessoes.sort_values("indicador_surf", ascending=False)[
-                ["rotulo", "horario", "praia", "indicador_surf"]
-            ],
-            hide_index=True,
+        mostrar_dados(
+            sessoes.sort_values("indicador_surf", ascending=False),
+            CONFIG["tabela_sessoes"],
             height=ALTURA_GRAFICO,
-            width="stretch",
-            column_config={
-                "rotulo": "Dia",
-                "horario": "Horário",
-                "praia": "Praia",
-                "indicador_surf": st.column_config.ProgressColumn(
-                    "Nota",
-                    min_value=0,
-                    max_value=10,
-                    format="%.1f",
-                ),
-            },
         )
 
 
 def mostrar_tabela(horas):
     with st.expander("Ver todos os números"):
-        st.dataframe(
-            horas.sort_values(["momento", "praia"])[[
-                "rotulo", "hora", "praia", "indicador_surf",
-                "altura_onda_surf", "periodo_onda", "vento_kmh",
-                "tipo_vento", "intensidade_vento", "precipitacao",
-                "temperatura_agua",
-            ]],
-            hide_index=True,
-            width="stretch",
-            column_config={
-                "rotulo": "Dia",
-                "hora": st.column_config.NumberColumn("Hora", format="%dh"),
-                "praia": "Praia",
-                "indicador_surf": st.column_config.NumberColumn(
-                    "Nota", format="%.1f"
-                ),
-                "altura_onda_surf": st.column_config.NumberColumn(
-                    "Altura (m)", format="%.2f"
-                ),
-                "periodo_onda": st.column_config.NumberColumn(
-                    "Período (s)", format="%.1f"
-                ),
-                "vento_kmh": st.column_config.NumberColumn(
-                    "Vento (km/h)", format="%.0f"
-                ),
-                "tipo_vento": "Tipo de vento",
-                "intensidade_vento": "Intensidade",
-                "precipitacao": st.column_config.NumberColumn(
-                    "Chuva (mm/h)", format="%.2f"
-                ),
-                "temperatura_agua": st.column_config.NumberColumn(
-                    "Água (°C)", format="%.1f"
-                ),
-            },
+        mostrar_dados(
+            horas.sort_values(["momento", "praia"]),
+            CONFIG["tabela_completa"],
         )
 
 
@@ -386,10 +411,17 @@ def main():
     )
 
     try:
-        previsao, recomendacao = carregar()
+        origem = os.getenv("SURF_DADOS") or (
+            str(DADOS_LOCAIS)
+            if CONFIG["dados"]["origem"] == "locais"
+            else DADOS_PUBLICADOS
+        )
+        previsao, recomendacao = carregar(origem, PRAIAS)
     except OSError:
         st.error("A previsão ainda não está disponível. Tente mais tarde.")
         st.stop()
+
+    conferir_configuracao(previsao, recomendacao)
 
     coleta = recomendacao["data_hora_execucao"].max()
 
@@ -402,6 +434,13 @@ def main():
 
     if pd.Timestamp.now(tz="UTC") - coleta > pd.Timedelta(hours=36):
         st.warning("A previsão está desatualizada: a última rodada não chegou.")
+
+    # Mostra 7 dias a partir de hoje, mesmo que a rodada atrase.
+    agora = pd.Timestamp.now(tz=FUSO)
+    proximos = recomendacao[recomendacao["dia"] >= agora.date()]
+    if not proximos.empty:
+        dias = sorted(proximos["dia"].unique())[:7]
+        recomendacao = proximos[proximos["dia"].isin(dias)]
 
     dia, praias = mostrar_filtros(recomendacao)
 
@@ -419,7 +458,11 @@ def main():
     horas = previsao[previsao["dia"] == dia] if dia else previsao
     horas_luz = horas[horas["hora"].between(5, 16)]
 
-    mostrar_destaque(sessoes, previsao)
+    # O destaque ignora as sessões de hoje que já terminaram.
+    futuras = sessoes[
+        (sessoes["dia"] != agora.date()) | (sessoes["hora_fim"] > agora.hour)
+    ]
+    mostrar_destaque(sessoes if futuras.empty else futuras, previsao)
     mostrar_legenda(praias)
 
     primeira = st.columns(3)
@@ -439,19 +482,21 @@ def main():
 
     linhas = horas[horas["hora"].between(5, 17)] if dia else horas
 
-    for coluna, (titulo, campo, unidade, formato) in zip(st.columns(4), (
-        ("Altura da onda", "altura_onda_surf", "metros", ".2f"),
-        ("Período", "periodo_onda", "segundos", ".1f"),
-        ("Vento", "vento_kmh", "km/h", ".0f"),
-        ("Chuva", "precipitacao", "mm/h", ".2f"),
-    )):
-        grafico, iguais = grafico_linha(linhas, campo, titulo, formato, dia)
-        legenda = f"Em {unidade}"
+    graficos = CONFIG["graficos"]
+
+    for coluna, (campo, item) in zip(
+        st.columns(max(len(graficos), 1)), graficos.items()
+    ):
+        grafico, iguais = grafico_linha(
+            linhas, campo, item["titulo"], item["formato"].lstrip("%"), dia
+        )
+        legenda = f"Em {item['unidade']}"
         if iguais:
             legenda += "; igual nas praias escolhidas"
-        mostrar_painel(coluna, titulo, legenda, grafico)
+        mostrar_painel(coluna, item["titulo"], legenda, grafico)
 
     mostrar_tabela(horas)
+    atualizar_sozinho()
 
     st.caption(
         "Nota experimental, calculada com altura, período e vento. Não considera "

@@ -1,0 +1,58 @@
+# Configuração do dashboard. Edite, salve e recarregue a página.
+# Uma linha iniciada por "#" é ignorada: use isso para esconder um item.
+# A ordem das linhas é a ordem em que os itens aparecem na tela.
+#
+# Campos que podem ser usados nos gráficos e na tabela completa:
+#   indicador_surf, altura_onda_surf, altura_onda, periodo_onda,
+#   vento_kmh, velocidade_vento, tipo_vento, intensidade_vento,
+#   precipitacao, temperatura_agua, rotulo (dia), hora, praia
+# Os gráficos aceitam apenas campos numéricos.
+#
+# Formatos: "%.1f" mostra uma casa decimal, "%.0f" nenhuma, "" para textos.
+
+[dados]
+# "publicados": última rodada diária, no GitHub.
+# "locais": arquivos gerados pelo pipeline neste computador.
+origem = "publicados"
+
+[filtros]
+# Praias marcadas ao abrir a página (use os id_pico da seção [praias]).
+praias_iniciais = ["maracaipe", "itapuama", "cupe"]
+# "semana" abre na semana toda; "primeiro_dia" abre no primeiro dia disponível.
+data_inicial = "semana"
+
+# Mapeamento: id_pico dos dados -> nome e cor exibidos.
+[praias]
+maracaipe = { nome = "Maracaípe", cor = "#257de0" }
+itapuama = { nome = "Itapuama", cor = "#f47230" }
+cupe = { nome = "Cupe", cor = "#00b894" }
+
+# Gráficos da linha de baixo. Prefira até quatro.
+[graficos]
+altura_onda_surf = { titulo = "Altura da onda", unidade = "m", formato = "%.2f" }
+periodo_onda = { titulo = "Período", unidade = "s", formato = "%.1f" }
+vento_kmh = { titulo = "Vento", unidade = "km/h", formato = "%.0f" }
+precipitacao = { titulo = "Chuva", unidade = "mm/h", formato = "%.2f" }
+# temperatura_agua = { titulo = "Água", unidade = "°C", formato = "%.1f" }
+
+# Tabela "Melhores sessões". Também aceita altura_onda_surf, periodo_onda,
+# vento_kmh e tipo_vento.
+[tabela_sessoes]
+rotulo = { titulo = "Dia", formato = "" }
+horario = { titulo = "Horário", formato = "" }
+praia = { titulo = "Praia", formato = "" }
+indicador_surf = { titulo = "Nota", formato = "barra" }
+
+# Tabela "Ver todos os números".
+[tabela_completa]
+rotulo = { titulo = "Dia", formato = "" }
+hora = { titulo = "Hora", formato = "%dh" }
+praia = { titulo = "Praia", formato = "" }
+indicador_surf = { titulo = "Nota", formato = "%.1f" }
+altura_onda_surf = { titulo = "Altura (m)", formato = "%.2f" }
+periodo_onda = { titulo = "Período (s)", formato = "%.1f" }
+vento_kmh = { titulo = "Vento (km/h)", formato = "%.0f" }
+tipo_vento = { titulo = "Tipo de vento", formato = "" }
+intensidade_vento = { titulo = "Intensidade", formato = "" }
+precipitacao = { titulo = "Chuva (mm/h)", formato = "%.2f" }
+temperatura_agua = { titulo = "Água (°C)", formato = "%.1f" }

@@ -9,7 +9,12 @@ from src.ingestao.cliente_stormglass import StormglassClient
 from src.picos import PICOS
 
 
-FORECAST_DAYS = 7
+# São mostrados 7 dias. Os outros 2 cobrem o dia da coleta, que já está
+# terminando à noite, e um possível atraso da rodada seguinte.
+FORECAST_DAYS = 9
+
+# Pernambuco não adota horário de verão.
+FUSO_PERNAMBUCO = timezone(timedelta(hours=-3))
 
 PARAMS = [
     "waveHeight",
@@ -29,16 +34,27 @@ PARAMS = [
 DATA_DIR = Path("/app/data/sor/stormglass")
 
 
+def calcular_janela(execution_time):
+    """Retorna o início e o fim da coleta, em UTC, com dias locais inteiros."""
+
+    inicio = execution_time.astimezone(FUSO_PERNAMBUCO).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    fim = inicio + timedelta(days=FORECAST_DAYS, hours=-1)
+
+    return inicio.astimezone(timezone.utc), fim.astimezone(timezone.utc)
+
+
 def coletar_pico(client, pico, execution_time):
     """Coleta a previsão de um pico e salva o JSON original na SOR."""
 
-    forecast_end = execution_time + timedelta(days=FORECAST_DAYS)
+    forecast_start, forecast_end = calcular_janela(execution_time)
 
     forecast = client.get_forecast(
         latitude=pico.latitude,
         longitude=pico.longitude,
         params=PARAMS,
-        start=execution_time.strftime("%Y-%m-%dT%H:%M:%S"),
+        start=forecast_start.strftime("%Y-%m-%dT%H:%M:%S"),
         end=forecast_end.strftime("%Y-%m-%dT%H:%M:%S"),
     )
 
